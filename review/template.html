@@ -1,0 +1,149 @@
+<title>Claude Island Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Bricolage+Grotesque:opsz,wght@12..96,700&display=swap">
+<style>
+/* Layout: one reading column; a sticky file index beside the code on wide screens, stacked on phones. */
+:root {
+  --bg: #f6f5f3; --surface: #ffffff; --fg: #1d1c1b; --muted: #6b6762; --line: #e3e0dc;
+  --accent: #b9583a; --ok: #2f7d4f; --code-bg: #faf9f7;
+  --k: #8a3fa0; --s: #2f7d4f; --n: #a85a12; --c: #8b877f; --t: #2a62a8;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161514; --surface: #1f1e1c; --fg: #ecebe8; --muted: #a29e97; --line: #33312e;
+  --accent: #e08a6c; --ok: #6cc28f; --code-bg: #1b1a19;
+  --k: #d19ae0; --s: #8fd1a5; --n: #e7a964; --c: #7f7b74; --t: #8db7ef; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #161514; --surface: #1f1e1c; --fg: #ecebe8; --muted: #a29e97; --line: #33312e;
+  --accent: #e08a6c; --ok: #6cc28f; --code-bg: #1b1a19;
+  --k: #d19ae0; --s: #8fd1a5; --n: #e7a964; --c: #7f7b74; --t: #8db7ef; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 16px/1.55 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 80px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); }
+h2 { font-size: 1.45rem; margin-bottom: 14px; }
+h3 { margin: 0; font-size: 1rem; }
+code { font-family: var(--mono); font-size: .88em; }
+a { color: var(--accent); }
+.lede { color: var(--muted); max-width: 65ch; margin: 10px 0 0; }
+.badge { display: inline-flex; gap: 8px; align-items: center; margin-top: 18px; padding: 6px 12px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line); font-size: .9rem; }
+.badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+section.block { margin-top: 48px; }
+.tests { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.test { display: grid; grid-template-columns: 7.5rem 1fr; gap: 16px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.test:first-child { border-top: 0; }
+.test .step { font-weight: 700; }
+.test .step small { display: block; font-weight: 400; color: var(--ok); font-size: .82rem; letter-spacing: .03em; text-transform: uppercase; }
+.test ul { margin: 0; padding-left: 1.1rem; min-width: 0; }
+.changes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.change { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+.change p { margin: 6px 0 0; color: var(--muted); font-size: .94rem; }
+.change code { overflow-wrap: anywhere; }
+.cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 14px; }
+.cols > div { min-width: 0; }
+.label { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.code { background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+.code pre { margin: 0; padding: 14px 16px; font: 13px/1.6 var(--mono); tab-size: 4; }
+.code pre code { font-size: inherit; background: none; }
+.reuse { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; max-width: 80ch; }
+.reuse li { margin: 4px 0; }
+.files { display: grid; grid-template-columns: 250px 1fr; gap: 28px; align-items: start; }
+.files > * { min-width: 0; }
+nav.index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+nav.index ol { list-style: none; margin: 0; padding: 0; }
+nav.index li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 6px; }
+nav.index li:hover { background: var(--bg); }
+nav.index a { color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+nav.index a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.n { color: var(--muted); font: 12px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.file { margin-bottom: 34px; scroll-margin-top: 16px; }
+.file header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.file h3 code { font-size: 1rem; }
+.role { margin: 4px 0 10px; color: var(--muted); max-width: 75ch; }
+.hljs-keyword, .hljs-built_in, .hljs-literal { color: var(--k); }
+.hljs-string, .hljs-regexp, .hljs-attr + .hljs-string { color: var(--s); }
+.hljs-number { color: var(--n); }
+.hljs-comment { color: var(--c); font-style: italic; }
+.hljs-title, .hljs-attr, .hljs-tag .hljs-name, .hljs-selector-class, .hljs-property, .hljs-variable { color: var(--t); }
+@media (max-width: 760px) {
+  .files { grid-template-columns: 1fr; }
+  nav.index { position: static; }
+  .test { grid-template-columns: 1fr; gap: 6px; }
+}
+</style>
+
+<div class="wrap">
+  <h1>Claude Island</h1>
+  <p class="lede">Every file of the extension and the Claude Code hooks, for review before anything is installed. All four steps were built and tested in an isolated headless GNOME Shell 50.1 running your Dynamic Music Pill and Vitals settings.</p>
+  <div class="badge">Nothing installed yet. Source lives in <code>~/claude-island</code></div>
+
+  <section class="block">
+    <h2>Test results</h2>
+    <div class="tests">
+      <div class="test"><div class="step">Step 1<small>Passed</small></div><ul>
+        <li>Pill sits in the center box, first slot, left of the clock; 28px tall like Dynamic Music Pill.</li>
+        <li>Pops down from the top bar on enable (scale from the top edge, 300 ms ease-out-back).</li>
+        <li>Three disable/enable cycles left exactly one pill and no log errors.</li></ul></div>
+      <div class="test"><div class="step">Step 2<small>Passed</small></div><ul>
+        <li>Real <code>claude -p</code> run with a test copy of the hooks fired UserPromptSubmit → PreToolUse → PostToolUse → Stop → SessionEnd.</li>
+        <li>The pill went Working (bob, blink, coral glow) → Done flash (happy eyes, white flash) → rest.</li>
+        <li>Fixed during testing: SessionEnd overwrote "done" too fast to see; a "Do…" truncation in the flash.</li></ul></div>
+      <div class="test"><div class="step">Step 3<small>Passed</small></div><ul>
+        <li>Pill morphs into a 420px card; closes on Escape and on clicks outside.</li>
+        <li>Haiku + Low ran <code>claude -p --model haiku --effort low --continue -- …</code> and showed the reply with Markdown bold.</li>
+        <li>Continue on remembered the earlier answer (391); continue off answered NONE. Stop killed the process in under 2 s.</li>
+        <li>Effort flag exists: <code>--effort</code> (low, medium, high; xhigh and max also exist).</li></ul></div>
+      <div class="test"><div class="step">Step 4<small>Passed</small></div><ul>
+        <li>A fake MPRIS player on the test bus: track shows with equalizer bars when playing, robot returns when paused.</li>
+        <li>Previous, Play/Pause and Next clicks all reached the player. Long titles ellipsize.</li>
+        <li>Priority: Done flash, then Claude working/waiting, then music, then resting robot.</li></ul></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>What installing changes</h2>
+    <div class="changes">
+      <div class="change"><h3>The extension</h3><p>Packed with <code>gnome-extensions pack</code> and installed to <code>~/.local/share/gnome-shell/extensions/claude-island@danebuechler</code>. Loads after you log out and back in (Wayland).</p></div>
+      <div class="change"><h3>The hook script</h3><p>Copied to <code>~/.claude/hooks/claude-island-status.sh</code>. It writes <code>~/.cache/claude-status</code> and per-session state in <code>~/.cache/claude-island/</code>.</p></div>
+      <div class="change"><h3>Claude Code settings</h3><p>A backup goes to <code>~/.claude/settings.json.bak-claude-island</code>, then a <code>hooks</code> block is added. Your existing keys stay as they are.</p></div>
+    </div>
+    <div class="cols">
+      <div><div class="label">~/.claude/settings.json now</div><div class="code"><pre><code class="language-json">%%SETTINGS_BEFORE%%</code></pre></div></div>
+      <div><div class="label">After install</div><div class="code"><pre><code class="language-json">%%SETTINGS_AFTER_HEAD%%</code></pre></div></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Code reused from Dynamic Music Pill</h2>
+    <div class="reuse">
+      <p>Dynamic Music Pill is GPL-3.0, so reuse is allowed and Claude Island is GPL-3.0 as a whole (its LICENSE file is copied in). Adapted into <code>media.js</code> from its <code>src/controller.js</code>:</p>
+      <ul>
+        <li>The <code>org.mpris.MediaPlayer2.Player</code> interface XML, trimmed.</li>
+        <li>Player discovery: <code>ListNames</code> scan plus a <code>NameOwnerChanged</code> subscription.</li>
+        <li>Active-player scoring: Playing with a title beats Paused; ties go to the most recently playing; a 3-second lock to the player you just controlled.</li>
+        <li>Play/Pause, Next and Previous through the proxy's remote methods.</li>
+      </ul>
+      <p>Styling: the pill's height, radius, background, border, shadow and edge margin are the values from your Dynamic Music Pill settings. No other code was copied. Claudeland (MIT) was only inspected.</p>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Files</h2>
+    <div class="files">
+      <nav class="index" aria-label="Files"><ol>
+%%NAV%%
+      </ol></nav>
+      <div>
+%%FILES%%
+      </div>
+    </div>
+  </section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+try { window.hljs && hljs.highlightAll(); } catch (e) {}
+</script>

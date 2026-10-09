@@ -1,0 +1,9 @@
+{
+  "uuid": "claude-island@danebuechler",
+  "name": "Claude Island",
+  "description": "A pop-down top bar pill for Claude Code: a little robot that shows when Claude is working, a quick-ask panel, and media controls.",
+  "shell-version": ["50"],
+  "settings-schema": "org.gnome.shell.extensions.claude-island",
+  "version": 1,
+  "url": ""
+}

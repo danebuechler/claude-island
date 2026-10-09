@@ -1,0 +1,14 @@
+dev/harness/*
+!dev/harness/*.sh
+!dev/harness/fakeplayer.js
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.gvdb
+*.keyfile
+*.png
+.credentials.json
+.env
+.env.*
+.DS_Store

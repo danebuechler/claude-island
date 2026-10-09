@@ -1,0 +1,345 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Pill values mirror Dynamic Music Pill's panel pill as configured on this
+ * desktop: 28px height, radius 22 (fully round), rgba(40,40,40,0.6) with
+ * transparency 60, 1px rgba(255,255,255,0.1) border, 0 2px 8px shadow at
+ * 15% and 6px edge margin. */
+
+.claude-island-button {
+    padding: 0 4px;
+    background: none;
+}
+
+.claude-island-pill {
+    height: 26px; /* + 1px border top and bottom = 28px */
+    min-width: 72px; /* wide enough to hit easily at rest */
+    border-radius: 22px;
+    background-color: rgba(40, 40, 40, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    padding: 0 6px;
+    spacing: 6px;
+    transition-duration: 200ms;
+}
+
+.claude-island-pill:hover {
+    background-color: rgba(56, 56, 56, 0.7);
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+.claude-island-label {
+    color: #ffffff;
+    font-size: 10pt;
+    font-weight: 700;
+    padding-right: 4px;
+}
+
+/* Claude Code states (from ~/.cache/claude-status) */
+.claude-island-pill.working {
+    border-color: rgba(217, 119, 87, 0.55);
+    box-shadow: 0 0 10px rgba(217, 119, 87, 0.35);
+}
+
+.claude-island-pill.waiting {
+    border-color: rgba(245, 181, 69, 0.6);
+    box-shadow: 0 0 10px rgba(245, 181, 69, 0.35);
+}
+
+.claude-island-pill.done {
+    border-color: rgba(130, 210, 150, 0.5);
+}
+
+.claude-island-pill.flash {
+    background-color: rgba(255, 255, 255, 0.32);
+    border-color: rgba(255, 255, 255, 0.7);
+}
+
+/* ---- Expanded panel ---------------------------------------------------- */
+.claude-island-panel {
+    border-radius: 22px;
+    background-color: rgb(30, 30, 30);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    padding: 16px;
+}
+
+.claude-island-content {
+    spacing: 12px;
+    color: #ffffff;
+}
+
+.claude-island-header {
+    spacing: 8px;
+}
+
+/* Claude's website typefaces are proprietary; Noto Serif is the closest
+ * serif already on Ubuntu. (St drops the whole font-family list if its
+ * first family is missing, so no "use it if installed" chain here.) */
+.claude-island-title {
+    font-family: "Noto Serif", serif;
+    font-weight: 500;
+    font-size: 14pt;
+    letter-spacing: -0.2px;
+}
+
+.claude-island-status {
+    font-size: 9pt;
+    color: rgba(217, 119, 87, 1);
+    font-weight: 600;
+}
+
+.claude-island-ask-row {
+    spacing: 8px;
+}
+
+.claude-island-entry {
+    border-radius: 14px;
+    padding: 7px 12px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    selection-background-color: rgba(217, 119, 87, 0.6);
+    caret-color: #ffffff;
+}
+
+.claude-island-entry:focus {
+    border-color: rgba(217, 119, 87, 0.7);
+}
+
+.claude-island-send {
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    background-color: rgba(217, 119, 87, 0.9);
+    color: #ffffff;
+}
+
+.claude-island-send:hover { background-color: rgba(230, 136, 105, 1); }
+.claude-island-send.stop { background-color: rgba(255, 255, 255, 0.15); }
+.claude-island-send:focus { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5); }
+
+.claude-island-opt-row {
+    spacing: 8px;
+}
+
+.claude-island-seg {
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.06);
+    padding: 2px;
+    spacing: 2px;
+}
+
+.claude-island-seg-button {
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 9pt;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.claude-island-seg-button:hover { background-color: rgba(255, 255, 255, 0.08); }
+.claude-island-seg-button:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.claude-island-seg-button:checked {
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.claude-island-toggle {
+    border-radius: 10px;
+    padding: 2px 6px 2px 2px;
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.claude-island-toggle:hover { background-color: rgba(255, 255, 255, 0.06); }
+.claude-island-toggle:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+
+.claude-island-toggle-box {
+    spacing: 8px;
+}
+
+.claude-island-answer-box {
+    spacing: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 10px;
+}
+
+.claude-island-question {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.claude-island-copy {
+    border-radius: 8px;
+    padding: 2px 8px;
+    font-size: 8pt;
+    color: rgba(255, 255, 255, 0.7);
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.claude-island-copy:hover { background-color: rgba(255, 255, 255, 0.14); }
+
+.claude-island-scroll {
+    max-height: 320px;
+}
+
+.claude-island-answer {
+    font-size: 10pt;
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.claude-island-answer.thinking {
+    font-style: italic;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.claude-island-answer.error {
+    color: #ff8a80;
+}
+
+/* ---- Media ------------------------------------------------------------- */
+.claude-island-label.track {
+    max-width: 260px;
+    font-weight: 800;
+}
+
+.claude-island-media {
+    spacing: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.claude-island-art {
+    border-radius: 10px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.claude-island-track-title {
+    font-weight: 800;
+    font-size: 10.5pt;
+}
+
+.claude-island-track-artist {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.claude-island-media-button {
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.claude-island-media-button.play {
+    width: 38px;
+    height: 38px;
+    border-radius: 19px;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.claude-island-media-button:hover { background-color: rgba(255, 255, 255, 0.24); }
+.claude-island-media-button:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.claude-island-media-button:insensitive { color: rgba(255, 255, 255, 0.3); }
+
+/* ---- Approval card ----------------------------------------------------- */
+.claude-island-approval {
+    spacing: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    background-color: rgba(245, 181, 69, 0.08);
+    border: 1px solid rgba(245, 181, 69, 0.35);
+}
+
+.claude-island-approval-head {
+    spacing: 8px;
+}
+
+.claude-island-approval-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background-color: rgb(245, 181, 69);
+}
+
+.claude-island-approval-title {
+    font-size: 9.5pt;
+    font-weight: 700;
+}
+
+.claude-island-approval-count {
+    font-size: 8pt;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.claude-island-approval-detail {
+    font-family: monospace;
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.88);
+    padding: 7px 10px;
+    border-radius: 10px;
+    background-color: rgba(0, 0, 0, 0.28);
+}
+
+.claude-island-approval-buttons {
+    spacing: 8px;
+}
+
+.claude-island-approval-button {
+    border-radius: 12px;
+    padding: 6px 18px;
+    font-size: 9pt;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.claude-island-approval-button.deny { background-color: rgba(255, 255, 255, 0.08); }
+.claude-island-approval-button.deny:hover { background-color: rgba(255, 255, 255, 0.16); }
+.claude-island-approval-button.allow { background-color: rgba(217, 119, 87, 0.9); }
+.claude-island-approval-button.allow:hover { background-color: rgba(230, 136, 105, 1); }
+.claude-island-approval-button:focus { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5); }
+
+/* ---- Usage chips (right of the "Claude" title) ------------------------- */
+.claude-island-usage {
+    spacing: 6px;
+    margin-left: 6px;
+}
+
+.claude-island-usage-chip {
+    spacing: 5px;
+    padding: 3px 7px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.06);
+    transition-duration: 150ms;
+}
+
+.claude-island-usage-chip:hover { background-color: rgba(255, 255, 255, 0.1); }
+
+.claude-island-usage-label {
+    font-size: 8pt;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.claude-island-usage-track {
+    width: 24px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.claude-island-usage-fill {
+    height: 4px;
+    border-radius: 2px;
+    background-color: rgb(217, 119, 87);
+}
+
+.claude-island-usage-value {
+    font-size: 8pt;
+    font-weight: 700;
+    font-feature-settings: "tnum";
+}
+
+.claude-island-usage-chip.warn .claude-island-usage-fill { background-color: rgb(245, 181, 69); }
+.claude-island-usage-chip.warn .claude-island-usage-value { color: rgb(245, 181, 69); }
+.claude-island-usage-chip.high .claude-island-usage-fill { background-color: #ff8a80; }
+.claude-island-usage-chip.high .claude-island-usage-value { color: #ff8a80; }

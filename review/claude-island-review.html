@@ -1,0 +1,1968 @@
+<title>Claude Island Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Bricolage+Grotesque:opsz,wght@12..96,700&display=swap">
+<style>
+/* Layout: one reading column; a sticky file index beside the code on wide screens, stacked on phones. */
+:root {
+  --bg: #f6f5f3; --surface: #ffffff; --fg: #1d1c1b; --muted: #6b6762; --line: #e3e0dc;
+  --accent: #b9583a; --ok: #2f7d4f; --code-bg: #faf9f7;
+  --k: #8a3fa0; --s: #2f7d4f; --n: #a85a12; --c: #8b877f; --t: #2a62a8;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161514; --surface: #1f1e1c; --fg: #ecebe8; --muted: #a29e97; --line: #33312e;
+  --accent: #e08a6c; --ok: #6cc28f; --code-bg: #1b1a19;
+  --k: #d19ae0; --s: #8fd1a5; --n: #e7a964; --c: #7f7b74; --t: #8db7ef; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #161514; --surface: #1f1e1c; --fg: #ecebe8; --muted: #a29e97; --line: #33312e;
+  --accent: #e08a6c; --ok: #6cc28f; --code-bg: #1b1a19;
+  --k: #d19ae0; --s: #8fd1a5; --n: #e7a964; --c: #7f7b74; --t: #8db7ef; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 16px/1.55 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 80px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); }
+h2 { font-size: 1.45rem; margin-bottom: 14px; }
+h3 { margin: 0; font-size: 1rem; }
+code { font-family: var(--mono); font-size: .88em; }
+a { color: var(--accent); }
+.lede { color: var(--muted); max-width: 65ch; margin: 10px 0 0; }
+.badge { display: inline-flex; gap: 8px; align-items: center; margin-top: 18px; padding: 6px 12px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line); font-size: .9rem; }
+.badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+section.block { margin-top: 48px; }
+.tests { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.test { display: grid; grid-template-columns: 7.5rem 1fr; gap: 16px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.test:first-child { border-top: 0; }
+.test .step { font-weight: 700; }
+.test .step small { display: block; font-weight: 400; color: var(--ok); font-size: .82rem; letter-spacing: .03em; text-transform: uppercase; }
+.test ul { margin: 0; padding-left: 1.1rem; min-width: 0; }
+.changes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.change { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+.change p { margin: 6px 0 0; color: var(--muted); font-size: .94rem; }
+.change code { overflow-wrap: anywhere; }
+.cols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 14px; }
+.cols > div { min-width: 0; }
+.label { font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.code { background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+.code pre { margin: 0; padding: 14px 16px; font: 13px/1.6 var(--mono); tab-size: 4; }
+.code pre code { font-size: inherit; background: none; }
+.reuse { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; max-width: 80ch; }
+.reuse li { margin: 4px 0; }
+.files { display: grid; grid-template-columns: 250px 1fr; gap: 28px; align-items: start; }
+.files > * { min-width: 0; }
+nav.index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+nav.index ol { list-style: none; margin: 0; padding: 0; }
+nav.index li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 6px; }
+nav.index li:hover { background: var(--bg); }
+nav.index a { color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+nav.index a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.n { color: var(--muted); font: 12px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.file { margin-bottom: 34px; scroll-margin-top: 16px; }
+.file header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.file h3 code { font-size: 1rem; }
+.role { margin: 4px 0 10px; color: var(--muted); max-width: 75ch; }
+.hljs-keyword, .hljs-built_in, .hljs-literal { color: var(--k); }
+.hljs-string, .hljs-regexp, .hljs-attr + .hljs-string { color: var(--s); }
+.hljs-number { color: var(--n); }
+.hljs-comment { color: var(--c); font-style: italic; }
+.hljs-title, .hljs-attr, .hljs-tag .hljs-name, .hljs-selector-class, .hljs-property, .hljs-variable { color: var(--t); }
+@media (max-width: 760px) {
+  .files { grid-template-columns: 1fr; }
+  nav.index { position: static; }
+  .test { grid-template-columns: 1fr; gap: 6px; }
+}
+</style>
+
+<div class="wrap">
+  <h1>Claude Island</h1>
+  <p class="lede">Every file of the extension and the Claude Code hooks, for review before anything is installed. All four steps were built and tested in an isolated headless GNOME Shell 50.1 running your Dynamic Music Pill and Vitals settings.</p>
+  <div class="badge">Nothing installed yet. Source lives in <code>~/claude-island</code></div>
+
+  <section class="block">
+    <h2>Test results</h2>
+    <div class="tests">
+      <div class="test"><div class="step">Step 1<small>Passed</small></div><ul>
+        <li>Pill sits in the center box, first slot, left of the clock; 28px tall like Dynamic Music Pill.</li>
+        <li>Pops down from the top bar on enable (scale from the top edge, 300 ms ease-out-back).</li>
+        <li>Three disable/enable cycles left exactly one pill and no log errors.</li></ul></div>
+      <div class="test"><div class="step">Step 2<small>Passed</small></div><ul>
+        <li>Real <code>claude -p</code> run with a test copy of the hooks fired UserPromptSubmit → PreToolUse → PostToolUse → Stop → SessionEnd.</li>
+        <li>The pill went Working (bob, blink, coral glow) → Done flash (happy eyes, white flash) → rest.</li>
+        <li>Fixed during testing: SessionEnd overwrote "done" too fast to see; a "Do…" truncation in the flash.</li></ul></div>
+      <div class="test"><div class="step">Step 3<small>Passed</small></div><ul>
+        <li>Pill morphs into a 420px card; closes on Escape and on clicks outside.</li>
+        <li>Haiku + Low ran <code>claude -p --model haiku --effort low --continue -- …</code> and showed the reply with Markdown bold.</li>
+        <li>Continue on remembered the earlier answer (391); continue off answered NONE. Stop killed the process in under 2 s.</li>
+        <li>Effort flag exists: <code>--effort</code> (low, medium, high; xhigh and max also exist).</li></ul></div>
+      <div class="test"><div class="step">Step 4<small>Passed</small></div><ul>
+        <li>A fake MPRIS player on the test bus: track shows with equalizer bars when playing, robot returns when paused.</li>
+        <li>Previous, Play/Pause and Next clicks all reached the player. Long titles ellipsize.</li>
+        <li>Priority: Done flash, then Claude working/waiting, then music, then resting robot.</li></ul></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>What installing changes</h2>
+    <div class="changes">
+      <div class="change"><h3>The extension</h3><p>Packed with <code>gnome-extensions pack</code> and installed to <code>~/.local/share/gnome-shell/extensions/claude-island@danebuechler</code>. Loads after you log out and back in (Wayland).</p></div>
+      <div class="change"><h3>The hook script</h3><p>Copied to <code>~/.claude/hooks/claude-island-status.sh</code>. It writes <code>~/.cache/claude-status</code> and per-session state in <code>~/.cache/claude-island/</code>.</p></div>
+      <div class="change"><h3>Claude Code settings</h3><p>A backup goes to <code>~/.claude/settings.json.bak-claude-island</code>, then a <code>hooks</code> block is added. Your existing keys stay as they are.</p></div>
+    </div>
+    <div class="cols">
+      <div><div class="label">~/.claude/settings.json now</div><div class="code"><pre><code class="language-json">{
+  &quot;model&quot;: &quot;opus&quot;,
+  &quot;modelSettings&quot;: {
+    &quot;claude-opus-5-5&quot;: {
+      &quot;effortLevel&quot;: &quot;high&quot;
+    }
+  },
+  &quot;theme&quot;: &quot;dark&quot;
+}</code></pre></div></div>
+      <div><div class="label">After install</div><div class="code"><pre><code class="language-json">{
+  &quot;model&quot;: &quot;opus&quot;,
+  &quot;modelSettings&quot;: {
+    &quot;claude-opus-5-5&quot;: {
+      &quot;effortLevel&quot;: &quot;high&quot;
+    }
+  },
+  &quot;theme&quot;: &quot;dark&quot;,
+  &quot;hooks&quot;: { …the 9 events from hooks/hooks.json… }
+}</code></pre></div></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Code reused from Dynamic Music Pill</h2>
+    <div class="reuse">
+      <p>Dynamic Music Pill is GPL-3.0, so reuse is allowed and Claude Island is GPL-3.0 as a whole (its LICENSE file is copied in). Adapted into <code>media.js</code> from its <code>src/controller.js</code>:</p>
+      <ul>
+        <li>The <code>org.mpris.MediaPlayer2.Player</code> interface XML, trimmed.</li>
+        <li>Player discovery: <code>ListNames</code> scan plus a <code>NameOwnerChanged</code> subscription.</li>
+        <li>Active-player scoring: Playing with a title beats Paused; ties go to the most recently playing; a 3-second lock to the player you just controlled.</li>
+        <li>Play/Pause, Next and Previous through the proxy's remote methods.</li>
+      </ul>
+      <p>Styling: the pill's height, radius, background, border, shadow and edge margin are the values from your Dynamic Music Pill settings. No other code was copied. Claudeland (MIT) was only inspected.</p>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Files</h2>
+    <div class="files">
+      <nav class="index" aria-label="Files"><ol>
+<li><a href="#f-metadata-json"><code>metadata.json</code></a><span class="n">9</span></li>
+<li><a href="#f-extension-js"><code>extension.js</code></a><span class="n">47</span></li>
+<li><a href="#f-island-js"><code>island.js</code></a><span class="n">274</span></li>
+<li><a href="#f-robot-js"><code>robot.js</code></a><span class="n">177</span></li>
+<li><a href="#f-status-js"><code>status.js</code></a><span class="n">73</span></li>
+<li><a href="#f-panel-js"><code>panel.js</code></a><span class="n">529</span></li>
+<li><a href="#f-ask-js"><code>ask.js</code></a><span class="n">114</span></li>
+<li><a href="#f-media-js"><code>media.js</code></a><span class="n">202</span></li>
+<li><a href="#f-stylesheet-css"><code>stylesheet.css</code></a><span class="n">238</span></li>
+<li><a href="#f-schemas-org-gnome-shell-extensions-claude-island-gschema-xml"><code>schemas/org.gnome.shell.extensions.claude-island.gschema.xml</code></a><span class="n">27</span></li>
+<li><a href="#f-hooks-claude-island-status-sh"><code>hooks/claude-island-status.sh</code></a><span class="n">46</span></li>
+<li><a href="#f-hooks-hooks-json"><code>hooks/hooks.json</code></a><span class="n">32</span></li>
+      </ol></nav>
+      <div>
+<section class="file" id="f-metadata-json"><header><h3><code>metadata.json</code></h3><span class="n">9 lines</span></header>
+<p class="role">Extension identity; GNOME 50 only; names the settings schema.</p><div class="code"><pre><code class="language-json">{
+  &quot;uuid&quot;: &quot;claude-island@danebuechler&quot;,
+  &quot;name&quot;: &quot;Claude Island&quot;,
+  &quot;description&quot;: &quot;A pop-down top bar pill for Claude Code: a little robot that shows when Claude is working, a quick-ask panel, and media controls.&quot;,
+  &quot;shell-version&quot;: [&quot;50&quot;],
+  &quot;settings-schema&quot;: &quot;org.gnome.shell.extensions.claude-island&quot;,
+  &quot;version&quot;: 1,
+  &quot;url&quot;: &quot;&quot;
+}
+</code></pre></div></section>
+<section class="file" id="f-extension-js"><header><h3><code>extension.js</code></h3><span class="n">47 lines</span></header>
+<p class="role">Entry point. Puts the pill in the center box (slot 0) and wires the status watcher, panel, Claude runner and media watcher. disable() tears everything down.</p><div class="code"><pre><code class="language-javascript">// SPDX-License-Identifier: GPL-3.0-or-later
+// Claude Island: a pop-down top bar pill for Claude Code.
+
+import * as Main from &#x27;resource:///org/gnome/shell/ui/main.js&#x27;;
+import {Extension} from &#x27;resource:///org/gnome/shell/extensions/extension.js&#x27;;
+
+import {ClaudeIsland} from &#x27;./island.js&#x27;;
+import {StatusWatcher} from &#x27;./status.js&#x27;;
+import {IslandPanel} from &#x27;./panel.js&#x27;;
+import {ClaudeRunner} from &#x27;./ask.js&#x27;;
+import {MediaWatcher} from &#x27;./media.js&#x27;;
+
+export default class ClaudeIslandExtension extends Extension {
+    enable() {
+        this._island = new ClaudeIsland();
+        // First slot of the center box: just left of the clock. Dynamic Music
+        // Pill keeps itself at the end of that box, so the two never compete.
+        Main.panel.addToStatusArea(this.uuid, this._island, 0, &#x27;center&#x27;);
+        this._island.playEntrance();
+
+        this._status = new StatusWatcher((state, prev) =&gt; this._island.setStatus(state, prev));
+
+        this._settings = this.getSettings();
+        this._runner = new ClaudeRunner();
+        this._media = new MediaWatcher(track =&gt; {
+            this._island.setTrack(track);
+            this._panel?.setTrack(track);
+        });
+        this._panel = new IslandPanel(this._island, this._settings, this._runner, this._media);
+        this._panel.setTrack(this._media.track);
+        this._island.connect(&#x27;activate&#x27;, () =&gt; this._panel.toggle());
+    }
+
+    disable() {
+        this._panel?.destroy();
+        this._panel = null;
+        this._runner?.destroy();
+        this._runner = null;
+        this._media?.destroy();
+        this._media = null;
+        this._settings = null;
+        this._status?.destroy();
+        this._status = null;
+        this._island?.destroy();
+        this._island = null;
+    }
+}
+</code></pre></div></section>
+<section class="file" id="f-island-js"><header><h3><code>island.js</code></h3><span class="n">274 lines</span></header>
+<p class="role">The top bar pill: robot / equalizer bars / label, display priority, done flash, width morph.</p><div class="code"><pre><code class="language-javascript">// SPDX-License-Identifier: GPL-3.0-or-later
+// The top bar pill. Resting look follows Dynamic Music Pill&#x27;s panel pill
+// (28px tall, fully rounded, translucent rgb(40,40,40), faint 1px border,
+// soft shadow) so the two sit together in the top bar.
+
+import GObject from &#x27;gi://GObject&#x27;;
+import Clutter from &#x27;gi://Clutter&#x27;;
+import GLib from &#x27;gi://GLib&#x27;;
+import Pango from &#x27;gi://Pango&#x27;;
+import St from &#x27;gi://St&#x27;;
+import * as PanelMenu from &#x27;resource:///org/gnome/shell/ui/panelMenu.js&#x27;;
+
+import {ClaudeRobot} from &#x27;./robot.js&#x27;;
+
+const MORPH_MS = 300;
+const DONE_FLASH_MS = 2600;
+
+const STATUS_TEXT = {
+    working: &#x27;Working&#x27;,
+    waiting: &#x27;Needs you&#x27;,
+    done: &#x27;Done&#x27;,
+};
+
+// A bin that may be squeezed below its text width (it clips instead).
+const ClipBin = GObject.registerClass(
+class ClipBin extends St.Bin {
+    vfunc_get_preferred_width(forHeight) {
+        const [, nat] = super.vfunc_get_preferred_width(forHeight);
+        return [0, nat];
+    }
+});
+
+// Three small bouncing bars, shown in place of the robot while music plays.
+const MusicBars = GObject.registerClass(
+class MusicBars extends St.DrawingArea {
+    _init() {
+        super._init({
+            width: 26,
+            height: 26,
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        this._start = GLib.get_monotonic_time();
+        this._timeline = new Clutter.Timeline({actor: this, duration: 1000, repeat_count: -1});
+        this._timeline.connect(&#x27;new-frame&#x27;, () =&gt; this.queue_repaint());
+        this.connect(&#x27;notify::visible&#x27;, () =&gt; {
+            if (this.visible)
+                this._timeline.start();
+            else
+                this._timeline.stop();
+        });
+        this.connect(&#x27;repaint&#x27;, () =&gt; this._draw());
+        this.connect(&#x27;destroy&#x27;, () =&gt; this._timeline.stop());
+    }
+
+    _draw() {
+        const cr = this.get_context();
+        const [w, h] = this.get_surface_size();
+        const t = (GLib.get_monotonic_time() - this._start) / 1e6;
+        const s = Math.min(w, h) / 26;
+        cr.scale(s, s);
+        cr.setSourceRGB(1, 1, 1);
+        [0, 1.9, 0.8].forEach((phase, i) =&gt; {
+            const level = 0.35 + 0.65 * Math.abs(Math.sin(t * 3.2 + phase));
+            const bh = 4 + 10 * level;
+            const x = 7.5 + i * 4.5;
+            cr.rectangle(x, 20 - bh, 2.6, bh);
+        });
+        cr.fill();
+        cr.$dispose();
+    }
+});
+
+export const ClaudeIsland = GObject.registerClass({
+    Signals: {&#x27;activate&#x27;: {}},
+}, class ClaudeIsland extends PanelMenu.Button {
+    _init() {
+        // No PopupMenu: the expanded panel is our own pop-down.
+        super._init(0.5, &#x27;Claude Island&#x27;, true);
+        this.style_class = &#x27;claude-island-button&#x27;;
+        this.y_align = Clutter.ActorAlign.CENTER;
+
+        this._pill = new St.BoxLayout({
+            style_class: &#x27;claude-island-pill&#x27;,
+            y_align: Clutter.ActorAlign.CENTER,
+            reactive: true,
+            track_hover: true,
+        });
+        this._pill.translation_y = -1;
+        this._pill.set_pivot_point(0.5, 0);
+        this.add_child(this._pill);
+
+        this._robot = new ClaudeRobot(26);
+        this._pill.add_child(this._robot);
+        this._bars = new MusicBars();
+        this._pill.add_child(this._bars);
+
+        this._label = new St.Label({
+            style_class: &#x27;claude-island-label&#x27;,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        // Clip (rather than overflow) while the pill animates narrower.
+        this._labelBin = new ClipBin({
+            child: this._label,
+            clip_to_allocation: true,
+            x_align: Clutter.ActorAlign.START,
+            visible: false,
+        });
+        this._pill.add_child(this._labelBin);
+
+        const click = new Clutter.ClickGesture();
+        click.connect(&#x27;recognize&#x27;, () =&gt; this.emit(&#x27;activate&#x27;));
+        this._pill.add_action(click);
+
+        this._status = &#x27;idle&#x27;;
+        this._track = null;
+        this._flashId = 0;
+        this._fadeId = 0;
+        this.connect(&#x27;destroy&#x27;, () =&gt; this._clearFlash());
+    }
+
+    get pill() {
+        return this._pill;
+    }
+
+    get robot() {
+        return this._robot;
+    }
+
+    // React to the Claude Code status file. A working -&gt; done change plays a
+    // short &quot;done&quot; flash before the pill settles.
+    setStatus(state, prev) {
+        this._status = state;
+        if (state === &#x27;done&#x27; &amp;&amp; (prev === &#x27;working&#x27; || prev === &#x27;waiting&#x27;)) {
+            this._flashDone();
+            return;
+        }
+        if (state === &#x27;working&#x27; || state === &#x27;waiting&#x27;)
+            this._clearFlash();
+        this._render();
+    }
+
+    // Now-playing info from MediaWatcher (null when there is none).
+    setTrack(track) {
+        this._track = track;
+        this._render();
+    }
+
+    // What the pill shows, by priority: done flash, Claude working/waiting,
+    // a playing track, then the resting robot.
+    _mode() {
+        if (this._flashId)
+            return &#x27;done&#x27;;
+        if (this._status === &#x27;working&#x27; || this._status === &#x27;waiting&#x27;)
+            return this._status;
+        if (this._track?.playing)
+            return &#x27;music&#x27;;
+        return &#x27;idle&#x27;;
+    }
+
+    _render() {
+        const mode = this._mode();
+        const music = mode === &#x27;music&#x27;;
+
+        this._robot.visible = !music;
+        this._bars.visible = music;
+        this._robot.setMode(music ? &#x27;idle&#x27; : mode);
+
+        let text = STATUS_TEXT[mode] ?? &#x27;&#x27;;
+        if (music) {
+            const {title, artist} = this._track;
+            text = artist ? `${title} · ${artist}` : title;
+        }
+        this._label[music ? &#x27;add_style_class_name&#x27; : &#x27;remove_style_class_name&#x27;](&#x27;track&#x27;);
+        this.setText(text);
+
+        for (const s of [&#x27;working&#x27;, &#x27;waiting&#x27;, &#x27;done&#x27;, &#x27;music&#x27;])
+            this._pill[mode === s ? &#x27;add_style_class_name&#x27; : &#x27;remove_style_class_name&#x27;](s);
+    }
+
+    _flashDone() {
+        this._clearFlash();
+        this._flashId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DONE_FLASH_MS, () =&gt; {
+            this._flashId = 0;
+            this._render();
+            return GLib.SOURCE_REMOVE;
+        });
+        this._fadeId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 450, () =&gt; {
+            this._fadeId = 0;
+            this._pill.remove_style_class_name(&#x27;flash&#x27;);
+            return GLib.SOURCE_REMOVE;
+        });
+        this._render();
+        this._pill.add_style_class_name(&#x27;flash&#x27;);
+
+        this._pill.set_pivot_point(0.5, 0.5);
+        this._pill.ease({
+            scale_x: 1.08,
+            scale_y: 1.08,
+            duration: 120,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () =&gt; this._pill.ease({
+                scale_x: 1,
+                scale_y: 1,
+                duration: MORPH_MS,
+                mode: Clutter.AnimationMode.EASE_OUT_BACK,
+            }),
+        });
+    }
+
+    _clearFlash() {
+        for (const id of [&#x27;_flashId&#x27;, &#x27;_fadeId&#x27;]) {
+            if (this[id])
+                GLib.source_remove(this[id]);
+            this[id] = 0;
+        }
+        this._pill.remove_style_class_name(&#x27;flash&#x27;);
+    }
+
+    // Pop the pill down out of the top bar when it first appears.
+    playEntrance() {
+        this._pill.set_pivot_point(0.5, 0);
+        this._pill.scale_y = 0.2;
+        this._pill.opacity = 0;
+        this._pill.ease({
+            scale_y: 1,
+            opacity: 255,
+            duration: MORPH_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_BACK,
+        });
+    }
+
+    // Change the text, smoothly resizing the pill around it. Growing uses a
+    // springy overshoot; shrinking eases without one so text never gets cut.
+    setText(text) {
+        text = text || &#x27;&#x27;;
+        if (text === (this._labelBin.visible ? this._label.text : &#x27;&#x27;))
+            return;
+
+        const from = this._pill.width;
+        this._pill.remove_transition(&#x27;width&#x27;);
+        this._label.remove_all_transitions();
+        if (text) {
+            this._label.text = text;
+            this._label.opacity = 0;
+            this._labelBin.show();
+        } else {
+            this._labelBin.hide();
+        }
+
+        this._pill.set_width(-1);
+        const [, to] = this._pill.get_preferred_width(-1);
+        if (from &gt; 0 &amp;&amp; Math.abs(to - from) &gt;= 1) {
+            this._pill.width = from;
+            this._pill.ease({
+                width: to,
+                duration: MORPH_MS,
+                mode: to &gt; from
+                    ? Clutter.AnimationMode.EASE_OUT_BACK
+                    : Clutter.AnimationMode.EASE_OUT_QUAD,
+                onStopped: () =&gt; this._pill.set_width(-1),
+            });
+        }
+        if (text) {
+            this._label.ease({
+                opacity: 255,
+                delay: 90,
+                duration: 200,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            });
+        }
+    }
+});
+</code></pre></div></section>
+<section class="file" id="f-robot-js"><header><h3><code>robot.js</code></h3><span class="n">177 lines</span></header>
+<p class="role">The robot, drawn with Cairo: bob, blink, glow, happy eyes.</p><div class="code"><pre><code class="language-javascript">// SPDX-License-Identifier: GPL-3.0-or-later
+// The Claude Island robot: a white rounded-square face with two dot eyes and
+// two small arms, drawn with Cairo so it stays crisp at any scale.
+
+import GObject from &#x27;gi://GObject&#x27;;
+import GLib from &#x27;gi://GLib&#x27;;
+import Clutter from &#x27;gi://Clutter&#x27;;
+import St from &#x27;gi://St&#x27;;
+import Cairo from &#x27;cairo&#x27;;
+
+const GLOW = [0.851, 0.467, 0.341]; // Claude coral, #D97757
+const BODY = [1, 1, 1];
+const EYE = [0.11, 0.11, 0.12];
+
+function roundedRect(cr, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    cr.newSubPath();
+    cr.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+    cr.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+    cr.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+    cr.arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI);
+    cr.closePath();
+}
+
+export const ClaudeRobot = GObject.registerClass(
+class ClaudeRobot extends St.DrawingArea {
+    _init(size = 26) {
+        super._init({
+            style_class: &#x27;claude-island-robot&#x27;,
+            width: size,
+            height: size,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        this._mode = &#x27;idle&#x27;;
+        this._eyeOpen = 1;      // 1 open .. 0 closed
+        this._happy = false;    // ^ ^ eyes for the &quot;done&quot; flash
+        this._startTime = GLib.get_monotonic_time();
+        this._blinkId = 0;
+
+        this._timeline = new Clutter.Timeline({
+            actor: this,
+            duration: 1000,
+            repeat_count: -1,
+        });
+        this._timeline.connect(&#x27;new-frame&#x27;, () =&gt; this.queue_repaint());
+
+        this.connect(&#x27;repaint&#x27;, () =&gt; this._draw());
+        this.connect(&#x27;destroy&#x27;, () =&gt; this._onDestroy());
+
+        this._scheduleBlink();
+    }
+
+    get mode() {
+        return this._mode;
+    }
+
+    setMode(mode) {
+        if (mode === this._mode)
+            return;
+        this._mode = mode;
+        this._happy = mode === &#x27;done&#x27;;
+
+        if (mode === &#x27;working&#x27; || mode === &#x27;waiting&#x27;)
+            this._timeline.start();
+        else
+            this._timeline.stop();
+
+        this._scheduleBlink();
+        this.queue_repaint();
+    }
+
+    _scheduleBlink() {
+        if (this._blinkId)
+            GLib.source_remove(this._blinkId);
+        // Busy robots blink more often; idle ones blink lazily.
+        const base = this._mode === &#x27;working&#x27; ? 2200 : 4500;
+        const delay = base + Math.floor(Math.random() * 1800);
+        this._blinkId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () =&gt; {
+            this._blinkId = 0;
+            this._blink();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _blink() {
+        // Close and reopen over ~160ms, driven by a short timeline.
+        const tl = new Clutter.Timeline({actor: this, duration: 160});
+        tl.connect(&#x27;new-frame&#x27;, () =&gt; {
+            const p = tl.get_progress();
+            this._eyeOpen = Math.abs(1 - 2 * p);
+            this.queue_repaint();
+        });
+        tl.connect(&#x27;completed&#x27;, () =&gt; {
+            this._eyeOpen = 1;
+            this.queue_repaint();
+            this._scheduleBlink();
+        });
+        tl.start();
+        this._blinkTimeline = tl;
+    }
+
+    _draw() {
+        const cr = this.get_context();
+        const [w, h] = this.get_surface_size();
+        const t = (GLib.get_monotonic_time() - this._startTime) / 1e6;
+        const animated = this._mode === &#x27;working&#x27; || this._mode === &#x27;waiting&#x27;;
+
+        // Body geometry, in a 26-unit design grid scaled to the actor.
+        const s = Math.min(w, h) / 26;
+        const bob = animated ? Math.sin(t * 2 * Math.PI / 1.3) * 1.6 : 0;
+        cr.save();
+        cr.translate((w - 26 * s) / 2, (h - 26 * s) / 2);
+        cr.scale(s, s);
+
+        // Soft glow behind the robot while working (coral) or waiting (amber).
+        if (animated) {
+            const pulse = 0.5 + 0.5 * Math.sin(t * 2 * Math.PI / 1.6);
+            const [r, g, b] = this._mode === &#x27;waiting&#x27; ? [0.96, 0.71, 0.27] : GLOW;
+            const grad = new Cairo.RadialGradient(13, 13 + bob, 2, 13, 13 + bob, 13);
+            grad.addColorStopRGBA(0, r, g, b, 0.30 + 0.25 * pulse);
+            grad.addColorStopRGBA(1, r, g, b, 0);
+            cr.setSource(grad);
+            cr.paint();
+        }
+
+        cr.translate(0, bob);
+
+        // Arms: two small rounded nubs on the sides.
+        cr.setSourceRGB(...BODY);
+        const armWave = animated ? Math.sin(t * 2 * Math.PI / 0.65) * 0.8 : 0;
+        roundedRect(cr, 2.2, 13.2 - armWave, 3.2, 4.6, 1.5);
+        roundedRect(cr, 20.6, 13.2 + armWave, 3.2, 4.6, 1.5);
+        cr.fill();
+
+        // Face: white rounded square.
+        roundedRect(cr, 5.5, 5, 15, 15, 4.2);
+        cr.fill();
+
+        // Eyes.
+        cr.setSourceRGB(...EYE);
+        if (this._happy) {
+            cr.setLineWidth(1.5);
+            cr.setLineCap(Cairo.LineCap.ROUND);
+            for (const x of [10, 16]) {
+                cr.moveTo(x - 1.6, 12.6);
+                cr.lineTo(x, 11);
+                cr.lineTo(x + 1.6, 12.6);
+            }
+            cr.stroke();
+        } else {
+            const ry = 1.7 * Math.max(0.12, this._eyeOpen);
+            for (const x of [10, 16]) {
+                cr.save();
+                cr.translate(x, 12);
+                cr.scale(1, ry / 1.7);
+                cr.arc(0, 0, 1.7, 0, 2 * Math.PI);
+                cr.restore();
+                cr.fill();
+            }
+        }
+
+        cr.restore();
+        cr.$dispose();
+    }
+
+    _onDestroy() {
+        if (this._blinkId) {
+            GLib.source_remove(this._blinkId);
+            this._blinkId = 0;
+        }
+        this._timeline?.stop();
+        this._timeline = null;
+        this._blinkTimeline?.stop();
+        this._blinkTimeline = null;
+    }
+});
+</code></pre></div></section>
+<section class="file" id="f-status-js"><header><h3><code>status.js</code></h3><span class="n">73 lines</span></header>
+<p class="role">Watches ~/.cache/claude-status and reports idle / working / done / waiting.</p><div class="code"><pre><code class="language-javascript">// SPDX-License-Identifier: GPL-3.0-or-later
+// Watches ~/.cache/claude-status, which the Claude Code hooks write
+// (idle | working | done | waiting), and reports changes.
+
+import GLib from &#x27;gi://GLib&#x27;;
+import Gio from &#x27;gi://Gio&#x27;;
+
+const STATES = new Set([&#x27;idle&#x27;, &#x27;working&#x27;, &#x27;done&#x27;, &#x27;waiting&#x27;]);
+const DEBOUNCE_MS = 40;
+
+export class StatusWatcher {
+    constructor(callback, path = GLib.build_filenamev([GLib.get_user_cache_dir(), &#x27;claude-status&#x27;])) {
+        this._callback = callback;
+        this._file = Gio.File.new_for_path(path);
+        this._cancellable = new Gio.Cancellable();
+        this._state = null;
+        this._timeoutId = 0;
+
+        // Monitoring the file (not the directory) still catches the atomic
+        // rename the hook script does, and creation of a missing file.
+        this._monitor = this._file.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
+        this._monitor.connect(&#x27;changed&#x27;, () =&gt; this._queueRead());
+        this._read();
+    }
+
+    get state() {
+        return this._state ?? &#x27;idle&#x27;;
+    }
+
+    _queueRead() {
+        if (this._timeoutId)
+            return;
+        this._timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DEBOUNCE_MS, () =&gt; {
+            this._timeoutId = 0;
+            this._read();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _read() {
+        this._file.load_contents_async(this._cancellable, (file, res) =&gt; {
+            if (!this._callback)
+                return;
+            let state = &#x27;idle&#x27;;
+            try {
+                const [, bytes] = file.load_contents_finish(res);
+                const text = new TextDecoder().decode(bytes).trim().toLowerCase();
+                if (STATES.has(text))
+                    state = text;
+            } catch (e) {
+                if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    return;
+                // Missing or unreadable file: treat as idle.
+            }
+            if (state !== this._state) {
+                const prev = this._state;
+                this._state = state;
+                this._callback(state, prev);
+            }
+        });
+    }
+
+    destroy() {
+        this._cancellable.cancel();
+        if (this._timeoutId) {
+            GLib.source_remove(this._timeoutId);
+            this._timeoutId = 0;
+        }
+        this._monitor?.cancel();
+        this._monitor = null;
+        this._callback = null;
+    }
+}
+</code></pre></div></section>
+<section class="file" id="f-panel-js"><header><h3><code>panel.js</code></h3><span class="n">529 lines</span></header>
+<p class="role">The pop-down card: media row, ask box, model + effort selectors, continue toggle, answer area; morph open/close, Escape and click-outside.</p><div class="code"><pre><code class="language-javascript">// SPDX-License-Identifier: GPL-3.0-or-later
+// The expanded pop-down: the pill morphs downward into this card.
+
+import GObject from &#x27;gi://GObject&#x27;;
+import GLib from &#x27;gi://GLib&#x27;;
+import Gio from &#x27;gi://Gio&#x27;;
+import Clutter from &#x27;gi://Clutter&#x27;;
+import Graphene from &#x27;gi://Graphene&#x27;;
+import Pango from &#x27;gi://Pango&#x27;;
+import Shell from &#x27;gi://Shell&#x27;;
+import St from &#x27;gi://St&#x27;;
+import * as Main from &#x27;resource:///org/gnome/shell/ui/main.js&#x27;;
+import * as PopupMenu from &#x27;resource:///org/gnome/shell/ui/popupMenu.js&#x27;;
+
+import {ClaudeRobot} from &#x27;./robot.js&#x27;;
+
+const CARD_WIDTH = 420;
+const CONTENT_WIDTH = CARD_WIDTH - 2 * 16 - 2; // card padding + border
+const MORPH_MS = 300;
+const MARGIN = 8;
+
+const MODELS = [[&#x27;opus&#x27;, &#x27;Opus&#x27;], [&#x27;sonnet&#x27;, &#x27;Sonnet&#x27;], [&#x27;haiku&#x27;, &#x27;Haiku&#x27;]];
+const EFFORTS = [[&#x27;low&#x27;, &#x27;Low&#x27;], [&#x27;medium&#x27;, &#x27;Medium&#x27;], [&#x27;high&#x27;, &#x27;High&#x27;]];
+
+// Light Markdown -&gt; Pango: escape first, then bold, inline code, headings,
+// code fences. Anything else is shown as written.
+function markdownToPango(text) {
+    let inFence = false;
+    return text.split(&#x27;\n&#x27;).map(line =&gt; {
+        if (/^\s*```/.test(line)) {
+            inFence = !inFence;
+            return null;
+        }
+        let s = GLib.markup_escape_text(line, -1);
+        if (inFence)
+            return `&lt;tt&gt;${s}&lt;/tt&gt;`;
+        s = s.replace(/^#{1,6}\s+(.*)$/, &#x27;&lt;b&gt;$1&lt;/b&gt;&#x27;);
+        s = s.replace(/\*\*(.+?)\*\*/g, &#x27;&lt;b&gt;$1&lt;/b&gt;&#x27;);
+        s = s.replace(/`([^`]+)`/g, &#x27;&lt;tt&gt;$1&lt;/tt&gt;&#x27;);
+        return s;
+    }).filter(l =&gt; l !== null).join(&#x27;\n&#x27;);
+}
+
+export const IslandPanel = GObject.registerClass({
+    Signals: {&#x27;open-changed&#x27;: {param_types: [GObject.TYPE_BOOLEAN]}},
+}, class IslandPanel extends St.Widget {
+    _init(island, settings, runner, media) {
+        // Full-screen, invisible overlay: catches clicks outside the card.
+        super._init({
+            reactive: true,
+            visible: false,
+            layout_manager: new Clutter.FixedLayout(),
+        });
+        this.add_constraint(new Clutter.BindConstraint({
+            source: global.stage,
+            coordinate: Clutter.BindCoordinate.ALL,
+        }));
+
+        this._island = island;
+        this._settings = settings;
+        this._runner = runner;
+        this._media = media;
+        this._isOpen = false;
+        this._grab = null;
+
+        this._card = new St.Widget({
+            style_class: &#x27;claude-island-panel&#x27;,
+            layout_manager: new Clutter.BinLayout(),
+        });
+        this.add_child(this._card);
+
+        // Clip the content while the card grows, so it doesn&#x27;t spill.
+        this._clip = new St.Widget({
+            layout_manager: new Clutter.BinLayout(),
+            clip_to_allocation: true,
+            x_expand: true,
+            y_expand: true,
+        });
+        this._card.add_child(this._clip);
+
+        this._content = new St.BoxLayout({
+            style_class: &#x27;claude-island-content&#x27;,
+            orientation: Clutter.Orientation.VERTICAL,
+            x_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.START,
+        });
+        this._clip.add_child(this._content);
+
+        this._buildContent();
+
+        Main.layoutManager.uiGroup.add_child(this);
+        this._settings.connectObject(
+            &#x27;changed::model&#x27;, () =&gt; this._syncChoices(),
+            &#x27;changed::effort&#x27;, () =&gt; this._syncChoices(),
+            &#x27;changed::continue-conversation&#x27;, () =&gt; this._syncChoices(),
+            this);
+        this._syncChoices();
+    }
+
+    get isOpen() {
+        return this._isOpen;
+    }
+
+    _buildContent() {
+        this._buildMedia();
+
+        // Header: robot, title, status.
+        const header = new St.BoxLayout({style_class: &#x27;claude-island-header&#x27;});
+        this._robot = new ClaudeRobot(30);
+        header.add_child(this._robot);
+        header.add_child(new St.Label({
+            text: &#x27;Claude&#x27;,
+            style_class: &#x27;claude-island-title&#x27;,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        this._statusLabel = new St.Label({
+            style_class: &#x27;claude-island-status&#x27;,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        header.add_child(this._statusLabel);
+        this._content.add_child(header);
+
+        // Question box + send/stop button.
+        const askRow = new St.BoxLayout({style_class: &#x27;claude-island-ask-row&#x27;});
+        this._entry = new St.Entry({
+            style_class: &#x27;claude-island-entry&#x27;,
+            hint_text: &#x27;Ask Claude…&#x27;,
+            can_focus: true,
+            x_expand: true,
+        });
+        this._entry.clutter_text.connect(&#x27;activate&#x27;, () =&gt; this._submit());
+        askRow.add_child(this._entry);
+        this._sendIcon = new St.Icon({icon_name: &#x27;go-up-symbolic&#x27;, icon_size: 16});
+        this._sendButton = new St.Button({
+            style_class: &#x27;claude-island-send&#x27;,
+            child: this._sendIcon,
+            can_focus: true,
+            accessible_name: &#x27;Send&#x27;,
+        });
+        this._sendButton.connect(&#x27;clicked&#x27;, () =&gt; {
+            if (this._runner.running)
+                this._runner.cancel();
+            else
+                this._submit();
+        });
+        askRow.add_child(this._sendButton);
+        this._content.add_child(askRow);
+
+        // Model + effort selectors.
+        const optRow = new St.BoxLayout({style_class: &#x27;claude-island-opt-row&#x27;});
+        this._modelButtons = this._segmented(optRow, &#x27;model&#x27;, MODELS);
+        optRow.add_child(new St.Widget({x_expand: true}));
+        this._effortButtons = this._segmented(optRow, &#x27;effort&#x27;, EFFORTS);
+        this._content.add_child(optRow);
+
+        // Continue toggle.
+        this._continueSwitch = new PopupMenu.Switch(false);
+        const contBox = new St.BoxLayout({style_class: &#x27;claude-island-toggle-box&#x27;});
+        contBox.add_child(this._continueSwitch);
+        contBox.add_child(new St.Label({
+            text: &#x27;Continue conversation&#x27;,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        this._continueButton = new St.Button({
+            style_class: &#x27;claude-island-toggle&#x27;,
+            child: contBox,
+            can_focus: true,
+            x_align: Clutter.ActorAlign.START,
+        });
+        this._continueButton.connect(&#x27;clicked&#x27;, () =&gt; {
+            this._settings.set_boolean(&#x27;continue-conversation&#x27;,
+                !this._settings.get_boolean(&#x27;continue-conversation&#x27;));
+        });
+        this._content.add_child(this._continueButton);
+
+        // Answer area.
+        this._answerBox = new St.BoxLayout({
+            style_class: &#x27;claude-island-answer-box&#x27;,
+            orientation: Clutter.Orientation.VERTICAL,
+            visible: false,
+        });
+        const answerHeader = new St.BoxLayout();
+        this._questionLabel = new St.Label({
+            style_class: &#x27;claude-island-question&#x27;,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._questionLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        answerHeader.add_child(this._questionLabel);
+        this._copyButton = new St.Button({
+            style_class: &#x27;claude-island-copy&#x27;,
+            label: &#x27;Copy&#x27;,
+            can_focus: true,
+            visible: false,
+        });
+        this._copyButton.connect(&#x27;clicked&#x27;, () =&gt; {
+            St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, this._answerText ?? &#x27;&#x27;);
+            this._copyButton.label = &#x27;Copied&#x27;;
+        });
+        answerHeader.add_child(this._copyButton);
+        this._answerBox.add_child(answerHeader);
+
+        this._answerLabel = new St.Label({style_class: &#x27;claude-island-answer&#x27;});
+        const ct = this._answerLabel.clutter_text;
+        ct.line_wrap = true;
+        ct.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        ct.ellipsize = Pango.EllipsizeMode.NONE;
+        ct.selectable = true;
+        ct.reactive = true;
+        const scrollBox = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL});
+        scrollBox.add_child(this._answerLabel);
+        this._scroll = new St.ScrollView({
+            style_class: &#x27;claude-island-scroll&#x27;,
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            child: scrollBox,
+        });
+        this._answerBox.add_child(this._scroll);
+        this._content.add_child(this._answerBox);
+    }
+
+    // Now playing: art, title/artist, previous / play-pause / next.
+    _buildMedia() {
+        this._mediaRow = new St.BoxLayout({style_class: &#x27;claude-island-media&#x27;, visible: false});
+        this._art = new St.Icon({
+            style_class: &#x27;claude-island-art&#x27;,
+            icon_size: 44,
+            fallback_icon_name: &#x27;audio-x-generic-symbolic&#x27;,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._mediaRow.add_child(this._art);
+
+        const text = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._trackTitle = new St.Label({style_class: &#x27;claude-island-track-title&#x27;});
+        this._trackArtist = new St.Label({style_class: &#x27;claude-island-track-artist&#x27;});
+        for (const l of [this._trackTitle, this._trackArtist]) {
+            l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            text.add_child(l);
+        }
+        this._mediaRow.add_child(text);
+
+        const mkButton = (icon, name, cb) =&gt; {
+            const b = new St.Button({
+                style_class: &#x27;claude-island-media-button&#x27;,
+                child: new St.Icon({icon_name: icon, icon_size: 16}),
+                can_focus: true,
+                accessible_name: name,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            b.connect(&#x27;clicked&#x27;, cb);
+            this._mediaRow.add_child(b);
+            return b;
+        };
+        this._prevButton = mkButton(&#x27;media-skip-backward-symbolic&#x27;, &#x27;Previous&#x27;, () =&gt; this._media.previous());
+        this._playButton = mkButton(&#x27;media-playback-start-symbolic&#x27;, &#x27;Play&#x27;, () =&gt; this._media.playPause());
+        this._playButton.add_style_class_name(&#x27;play&#x27;);
+        this._nextButton = mkButton(&#x27;media-skip-forward-symbolic&#x27;, &#x27;Next&#x27;, () =&gt; this._media.next());
+
+        this._content.add_child(this._mediaRow);
+    }
+
+    setTrack(track) {
+        if (!track) {
+            this._mediaRow.hide();
+            this._resizeCard();
+            return;
+        }
+        this._trackTitle.text = track.title || track.app;
+        this._trackArtist.text = track.artist || track.app;
+        this._art.gicon = track.artUrl
+            ? new Gio.FileIcon({file: Gio.File.new_for_uri(track.artUrl)})
+            : null;
+        this._playButton.child.icon_name = track.playing
+            ? &#x27;media-playback-pause-symbolic&#x27; : &#x27;media-playback-start-symbolic&#x27;;
+        this._playButton.accessible_name = track.playing ? &#x27;Pause&#x27; : &#x27;Play&#x27;;
+        this._prevButton.reactive = track.canPrev;
+        this._nextButton.reactive = track.canNext;
+        this._playButton.reactive = track.canPlayPause;
+        if (!this._mediaRow.visible) {
+            this._mediaRow.show();
+            this._resizeCard();
+        }
+    }
+
+    _segmented(parent, key, options) {
+        const box = new St.BoxLayout({style_class: &#x27;claude-island-seg&#x27;});
+        const buttons = new Map();
+        for (const [value, label] of options) {
+            const b = new St.Button({
+                style_class: &#x27;claude-island-seg-button&#x27;,
+                label,
+                can_focus: true,
+                toggle_mode: false,
+            });
+            b.connect(&#x27;clicked&#x27;, () =&gt; this._settings.set_string(key, value));
+            box.add_child(b);
+            buttons.set(value, b);
+        }
+        parent.add_child(box);
+        return buttons;
+    }
+
+    _syncChoices() {
+        const model = this._settings.get_string(&#x27;model&#x27;);
+        const effort = this._settings.get_string(&#x27;effort&#x27;);
+        for (const [v, b] of this._modelButtons)
+            b.checked = v === model;
+        for (const [v, b] of this._effortButtons)
+            b.checked = v === effort;
+        const cont = this._settings.get_boolean(&#x27;continue-conversation&#x27;);
+        this._continueSwitch.state = cont;
+        this._continueButton.checked = cont;
+    }
+
+    async _submit() {
+        const question = this._entry.text.trim();
+        if (!question || this._runner.running)
+            return;
+
+        const opts = {
+            model: this._settings.get_string(&#x27;model&#x27;),
+            effort: this._settings.get_string(&#x27;effort&#x27;),
+            continue: this._settings.get_boolean(&#x27;continue-conversation&#x27;),
+        };
+        this._entry.text = &#x27;&#x27;;
+        this._setBusy(true);
+        this._questionLabel.text = question;
+        this._answerText = null;
+        this._copyButton.hide();
+        this._answerLabel.remove_style_class_name(&#x27;error&#x27;);
+        this._answerLabel.text = &#x27;thinking…&#x27;;
+        this._answerLabel.add_style_class_name(&#x27;thinking&#x27;);
+        this._answerBox.show();
+        this._resizeCard();
+
+        let text, failed = false;
+        try {
+            text = await this._runner.ask(question, opts);
+        } catch (e) {
+            text = e.message;
+            failed = true;
+        }
+        if (!this._content) // destroyed while waiting
+            return;
+
+        this._setBusy(false);
+        this._answerLabel.remove_style_class_name(&#x27;thinking&#x27;);
+        if (failed) {
+            this._answerLabel.add_style_class_name(&#x27;error&#x27;);
+            this._answerLabel.text = text;
+        } else {
+            this._answerText = text || &#x27;(empty reply)&#x27;;
+            this._answerLabel.clutter_text.set_markup(markdownToPango(this._answerText));
+            this._copyButton.label = &#x27;Copy&#x27;;
+            this._copyButton.show();
+        }
+        this._scroll.vadjustment.value = 0;
+        this._resizeCard();
+    }
+
+    _setBusy(busy) {
+        this._robot.setMode(busy ? &#x27;working&#x27; : &#x27;idle&#x27;);
+        this._statusLabel.text = busy ? &#x27;thinking…&#x27; : &#x27;&#x27;;
+        this._sendIcon.icon_name = busy ? &#x27;media-playback-stop-symbolic&#x27; : &#x27;go-up-symbolic&#x27;;
+        this._sendButton.accessible_name = busy ? &#x27;Stop&#x27; : &#x27;Send&#x27;;
+        this._sendButton[busy ? &#x27;add_style_class_name&#x27; : &#x27;remove_style_class_name&#x27;](&#x27;stop&#x27;);
+    }
+
+    // ---- open / close -----------------------------------------------------
+
+    toggle() {
+        if (this._isOpen)
+            this.close();
+        else
+            this.open();
+    }
+
+    _pillRect() {
+        const pill = this._island.pill;
+        const [x, y] = pill.get_transformed_position();
+        const [w, h] = pill.get_transformed_size();
+        return {x, y, width: w, height: h};
+    }
+
+    _targetRect() {
+        const pill = this._pillRect();
+        const monitor = Main.layoutManager.findMonitorForActor(this._island.pill) ??
+            Main.layoutManager.primaryMonitor;
+        const width = CARD_WIDTH;
+        let x = Math.round(pill.x + pill.width / 2 - width / 2);
+        x = Math.max(monitor.x + MARGIN, Math.min(x, monitor.x + monitor.width - width - MARGIN));
+        // Measure the content, not the card: the card carries a fixed size
+        // from its last animation.
+        const [, contentH] = this._content.get_preferred_height(CONTENT_WIDTH);
+        const [, height] = this._card.get_theme_node().adjust_preferred_height(0, contentH);
+        const maxH = monitor.y + monitor.height - pill.y - MARGIN;
+        return {x, y: pill.y, width, height: Math.min(height, maxH)};
+    }
+
+    open() {
+        if (this._isOpen)
+            return;
+        this._isOpen = true;
+
+        this._content.width = CONTENT_WIDTH;
+        this.show();
+        this._card.remove_all_transitions();
+        this._content.remove_all_transitions();
+
+        // Start exactly on top of the pill, then grow down and out.
+        const from = this._pillRect();
+        const to = this._targetRect();
+        this._card.set_position(from.x, from.y);
+        this._card.set_size(from.width, from.height);
+        this._content.opacity = 0;
+        this._island.pill.opacity = 0;
+
+        this._card.ease({
+            x: to.x,
+            y: to.y,
+            width: to.width,
+            height: to.height,
+            duration: MORPH_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_BACK,
+        });
+        this._content.ease({
+            opacity: 255,
+            delay: 110,
+            duration: 190,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+
+        this._grab = Main.pushModal(this, {actionMode: Shell.ActionMode.POPUP});
+        this._entry.clutter_text.grab_key_focus();
+        this.emit(&#x27;open-changed&#x27;, true);
+    }
+
+    close() {
+        if (!this._isOpen)
+            return;
+        this._isOpen = false;
+
+        if (this._grab) {
+            Main.popModal(this._grab);
+            this._grab = null;
+        }
+
+        const to = this._pillRect();
+        this._content.remove_all_transitions();
+        this._content.ease({
+            opacity: 0,
+            duration: 100,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+        this._card.remove_all_transitions();
+        this._card.ease({
+            x: to.x,
+            y: to.y,
+            width: to.width,
+            height: to.height,
+            duration: 240,
+            mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
+            onStopped: () =&gt; {
+                if (this._isOpen)
+                    return;
+                this.hide();
+                this._island.pill.opacity = 255;
+            },
+        });
+        this.emit(&#x27;open-changed&#x27;, false);
+    }
+
+    // Smoothly follow content height changes while open.
+    _resizeCard() {
+        if (!this._isOpen)
+            return;
+        const to = this._targetRect();
+        this._card.ease({
+            x: to.x,
+            height: to.height,
+            duration: 220,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+    }
+
+    vfunc_button_press_event(event) {
+        this._closeIfOutside(event);
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    vfunc_touch_event(event) {
+        if (event.type() === Clutter.EventType.TOUCH_BEGIN)
+            this._closeIfOutside(event);
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _closeIfOutside(event) {
+        const [x, y] = event.get_coords();
+        const box = this._card.get_transformed_extents();
+        if (!box.contains_point(new Graphene.Point({x, y})))
+            this.close();
+    }
+
+    vfunc_key_press_event(event) {
+        if (event.get_key_symbol() === Clutter.KEY_Escape) {
+            this.close();
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    destroy() {
+        if (this._grab) {
+            Main.popModal(this._grab);
+            this._grab = null;
+        }
+        this._settings.disconnectObject(this);
+        if (this._island?.pill)
+            this._island.pill.opacity = 255;
+        this._content = null;
+        super.destroy();
+    }
+});
+</code></pre></div></section>
+<section class="file" id="f-ask-js"><header><h3><code>ask.js</code></h3><span class="n">114 lines</span></header>
+<p class="role">Runs claude -p in the background from its own folder (~/.local/share/claude-island/workdir), with Stop and a 10-minute limit.</p><div class="code"><pre><code class="language-javascript">// SPDX-License-Identifier: GPL-3.0-or-later
+// Runs `claude -p` in the background for the quick-ask panel.
+
+import GLib from &#x27;gi://GLib&#x27;;
+import Gio from &#x27;gi://Gio&#x27;;
+
+// The panel&#x27;s own working directory, so `--continue` only ever resumes
+// conversations started from the panel, never a terminal session in ~.
+export const WORK_DIR = GLib.build_filenamev([GLib.get_user_data_dir(), &#x27;claude-island&#x27;, &#x27;workdir&#x27;]);
+
+const TIMEOUT_S = 600;
+
+function findClaude() {
+    return GLib.find_program_in_path(&#x27;claude&#x27;) ??
+        GLib.build_filenamev([GLib.get_home_dir(), &#x27;.local&#x27;, &#x27;bin&#x27;, &#x27;claude&#x27;]);
+}
+
+export class ClaudeRunner {
+    constructor() {
+        this._proc = null;
+        this._cancellable = null;
+        this._timeoutId = 0;
+        this._stopping = false;
+    }
+
+    get running() {
+        return this._proc !== null;
+    }
+
+    /**
+     * @param {string} question
+     * @param {{model: string, effort: string, continue: boolean}} opts
+     * @returns {Promise&lt;string&gt;} Claude&#x27;s reply
+     */
+    ask(question, opts) {
+        if (this._proc)
+            return Promise.reject(new Error(&#x27;Claude is already answering&#x27;));
+
+        GLib.mkdir_with_parents(WORK_DIR, 0o700);
+        const argv = [findClaude(), &#x27;-p&#x27;, &#x27;--model&#x27;, opts.model, &#x27;--effort&#x27;, opts.effort];
+        if (opts.continue)
+            argv.push(&#x27;--continue&#x27;);
+        argv.push(&#x27;--&#x27;, question);
+
+        const launcher = new Gio.SubprocessLauncher({
+            flags: Gio.SubprocessFlags.STDIN_PIPE |
+                Gio.SubprocessFlags.STDOUT_PIPE |
+                Gio.SubprocessFlags.STDERR_PIPE,
+        });
+        launcher.set_cwd(WORK_DIR);
+
+        return new Promise((resolve, reject) =&gt; {
+            let proc;
+            try {
+                proc = launcher.spawnv(argv);
+            } catch (e) {
+                reject(new Error(`Could not start claude: ${e.message}`));
+                return;
+            }
+            this._proc = proc;
+            this._cancellable = new Gio.Cancellable();
+            this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, TIMEOUT_S, () =&gt; {
+                this._timeoutId = 0;
+                this.cancel();
+                return GLib.SOURCE_REMOVE;
+            });
+
+            // A null stdin closes it at once, so claude doesn&#x27;t wait for input.
+            proc.communicate_utf8_async(null, this._cancellable, (p, res) =&gt; {
+                const cancelled = this._stopping;
+                this._finish();
+                if (cancelled) {
+                    reject(new Error(&#x27;Stopped&#x27;));
+                    return;
+                }
+                try {
+                    const [, stdout, stderr] = p.communicate_utf8_finish(res);
+                    if (p.get_successful()) {
+                        resolve((stdout ?? &#x27;&#x27;).trim());
+                    } else {
+                        const msg = (stderr || stdout || &#x27;&#x27;).trim();
+                        reject(new Error(msg || `claude exited with status ${p.get_exit_status()}`));
+                    }
+                } catch (e) {
+                    reject(e);
+                }
+            });
+        });
+    }
+
+    // SIGTERM (not SIGKILL) so Claude Code still runs its SessionEnd hook
+    // and the status file doesn&#x27;t stay on &quot;working&quot;.
+    cancel() {
+        if (!this._proc)
+            return;
+        this._stopping = true;
+        this._proc.send_signal(15);
+    }
+
+    _finish() {
+        if (this._timeoutId)
+            GLib.source_remove(this._timeoutId);
+        this._timeoutId = 0;
+        this._proc = null;
+        this._cancellable = null;
+        this._stopping = false;
+    }
+
+    destroy() {
+        this.cancel();
+        this._cancellable?.cancel();
+        this._finish();
+    }
+}
+</code></pre></div></section>
+<section class="file" id="f-media-js"><header><h3><code>media.js</code></h3><span class="n">202 lines</span></header>
+<p class="role">MPRIS detection and controls. Contains the code adapted from Dynamic Music Pill (GPL-3.0); see the header.</p><div class="code"><pre><code class="language-javascript">// SPDX-License-Identifier: GPL-3.0-or-later
+// MPRIS media detection and controls.
+//
+// Adapted from Dynamic Music Pill by Andbal23
+// https://github.com/Andbal23/dynamic-music-pill  (GPL-3.0, src/controller.js):
+//   - MPRIS_IFACE: the org.mpris.MediaPlayer2.Player interface XML (trimmed
+//     to the properties and methods used here)
+//   - _scan(): player discovery with ListNames plus a NameOwnerChanged
+//     subscription, adding/removing one proxy per org.mpris.MediaPlayer2.* name
+//   - _pickActive(): the active-player scoring (Playing with a title beats
+//     Paused with a title; ties go to the most recently playing; the player
+//     you last pressed a button on stays selected for 3 seconds)
+//   - playPause()/next()/previous() via the proxies&#x27; *Remote methods
+
+import GLib from &#x27;gi://GLib&#x27;;
+import Gio from &#x27;gi://Gio&#x27;;
+
+const MPRIS_PREFIX = &#x27;org.mpris.MediaPlayer2.&#x27;;
+const MPRIS_PATH = &#x27;/org/mpris/MediaPlayer2&#x27;;
+
+const MPRIS_IFACE = `
+&lt;node&gt;
+  &lt;interface name=&quot;org.mpris.MediaPlayer2.Player&quot;&gt;
+    &lt;property name=&quot;Metadata&quot; type=&quot;a{sv}&quot; access=&quot;read&quot; /&gt;
+    &lt;property name=&quot;PlaybackStatus&quot; type=&quot;s&quot; access=&quot;read&quot; /&gt;
+    &lt;property name=&quot;CanControl&quot; type=&quot;b&quot; access=&quot;read&quot; /&gt;
+    &lt;property name=&quot;CanPlay&quot; type=&quot;b&quot; access=&quot;read&quot; /&gt;
+    &lt;property name=&quot;CanPause&quot; type=&quot;b&quot; access=&quot;read&quot; /&gt;
+    &lt;property name=&quot;CanGoNext&quot; type=&quot;b&quot; access=&quot;read&quot; /&gt;
+    &lt;property name=&quot;CanGoPrevious&quot; type=&quot;b&quot; access=&quot;read&quot; /&gt;
+    &lt;method name=&quot;PlayPause&quot;/&gt;
+    &lt;method name=&quot;Next&quot;/&gt;
+    &lt;method name=&quot;Previous&quot;/&gt;
+  &lt;/interface&gt;
+&lt;/node&gt;`;
+
+const PlayerProxy = Gio.DBusProxy.makeProxyWrapper(MPRIS_IFACE);
+
+function prop(proxy, name) {
+    return proxy.get_cached_property(name)?.recursiveUnpack();
+}
+
+export class MediaWatcher {
+    /** @param {(track: object|null) =&gt; void} onChange */
+    constructor(onChange) {
+        this._onChange = onChange;
+        this._bus = Gio.DBus.session;
+        this._proxies = new Map();
+        this._cancellable = new Gio.Cancellable();
+        this._lastActionTime = 0;
+        this._lastWinner = null;
+        this._track = null;
+
+        this._ownerId = this._bus.signal_subscribe(
+            &#x27;org.freedesktop.DBus&#x27;, &#x27;org.freedesktop.DBus&#x27;, &#x27;NameOwnerChanged&#x27;,
+            &#x27;/org/freedesktop/DBus&#x27;, null, Gio.DBusSignalFlags.NONE,
+            (conn, sender, path, iface, signal, params) =&gt; {
+                const [name] = params.deepUnpack();
+                if (name.startsWith(MPRIS_PREFIX))
+                    this._scan();
+            });
+        this._scan();
+    }
+
+    /** The track shown in the UI, or null when no player has one. */
+    get track() {
+        return this._track;
+    }
+
+    _scan() {
+        this._bus.call(
+            &#x27;org.freedesktop.DBus&#x27;, &#x27;/org/freedesktop/DBus&#x27;, &#x27;org.freedesktop.DBus&#x27;, &#x27;ListNames&#x27;,
+            null, null, Gio.DBusCallFlags.NONE, -1, this._cancellable,
+            (conn, res) =&gt; {
+                let names;
+                try {
+                    [names] = conn.call_finish(res).deepUnpack();
+                } catch (e) {
+                    return; // cancelled on destroy, or the bus went away
+                }
+                const players = names.filter(n =&gt; n.startsWith(MPRIS_PREFIX));
+                for (const name of players) {
+                    if (!this._proxies.has(name))
+                        this._add(name);
+                }
+                for (const name of [...this._proxies.keys()]) {
+                    if (!players.includes(name))
+                        this._remove(name);
+                }
+                this._update();
+            });
+    }
+
+    _add(name) {
+        this._proxies.set(name, null); // reserve: creation is async
+        PlayerProxy(this._bus, name, MPRIS_PATH, (proxy, error) =&gt; {
+            if (error || !this._proxies.has(name)) {
+                this._proxies.delete(name);
+                return;
+            }
+            proxy._busName = name;
+            proxy._lastPlayingTime = prop(proxy, &#x27;PlaybackStatus&#x27;) === &#x27;Playing&#x27; ? Date.now() : 0;
+            proxy._propsId = proxy.connect(&#x27;g-properties-changed&#x27;, () =&gt; {
+                if (prop(proxy, &#x27;PlaybackStatus&#x27;) === &#x27;Playing&#x27;)
+                    proxy._lastPlayingTime = Date.now();
+                this._update();
+            });
+            this._proxies.set(name, proxy);
+            this._update();
+        }, this._cancellable, Gio.DBusProxyFlags.NONE);
+    }
+
+    _remove(name) {
+        const proxy = this._proxies.get(name);
+        if (proxy?._propsId)
+            proxy.disconnect(proxy._propsId);
+        this._proxies.delete(name);
+    }
+
+    _pickActive() {
+        const players = [...this._proxies.values()].filter(p =&gt; p);
+        if (!players.length)
+            return null;
+
+        if (Date.now() - this._lastActionTime &lt; 3000 &amp;&amp; this._lastWinner) {
+            const locked = players.find(p =&gt; p._busName === this._lastWinner);
+            if (locked)
+                return locked;
+        }
+
+        const scored = players.map(p =&gt; {
+            const status = prop(p, &#x27;PlaybackStatus&#x27;);
+            const hasTitle = !!prop(p, &#x27;Metadata&#x27;)?.[&#x27;xesam:title&#x27;];
+            let score = 0;
+            if (status === &#x27;Playing&#x27; &amp;&amp; hasTitle)
+                score = 500;
+            else if (status === &#x27;Paused&#x27; &amp;&amp; hasTitle)
+                score = 100;
+            return {p, score};
+        });
+        scored.sort((a, b) =&gt; b.score - a.score || b.p._lastPlayingTime - a.p._lastPlayingTime);
+        return scored[0].score &gt; 0 ? scored[0].p : null;
+    }
+
+    _update() {
+        const p = this._pickActive();
+        this._lastWinner = p?._busName ?? null;
+
+        let track = null;
+        if (p) {
+            const meta = prop(p, &#x27;Metadata&#x27;) ?? {};
+            let artist = meta[&#x27;xesam:artist&#x27;] ?? &#x27;&#x27;;
+            if (Array.isArray(artist))
+                artist = artist.join(&#x27;, &#x27;);
+            track = {
+                busName: p._busName,
+                app: p._busName.slice(MPRIS_PREFIX.length).split(&#x27;.&#x27;)[0],
+                title: meta[&#x27;xesam:title&#x27;] ?? &#x27;&#x27;,
+                artist,
+                artUrl: meta[&#x27;mpris:artUrl&#x27;] ?? &#x27;&#x27;,
+                playing: prop(p, &#x27;PlaybackStatus&#x27;) === &#x27;Playing&#x27;,
+                canPrev: prop(p, &#x27;CanGoPrevious&#x27;) ?? true,
+                canNext: prop(p, &#x27;CanGoNext&#x27;) ?? true,
+                canPlayPause: (prop(p, &#x27;CanPlay&#x27;) ?? true) || (prop(p, &#x27;CanPause&#x27;) ?? true),
+            };
+        }
+
+        const key = JSON.stringify(track);
+        if (key === this._lastKey)
+            return;
+        this._lastKey = key;
+        this._track = track;
+        this._onChange?.(track);
+    }
+
+    _active() {
+        this._lastActionTime = Date.now();
+        return this._proxies.get(this._lastWinner) ?? null;
+    }
+
+    playPause() {
+        this._active()?.PlayPauseRemote(() =&gt; {});
+    }
+
+    next() {
+        this._active()?.NextRemote(() =&gt; {});
+    }
+
+    previous() {
+        this._active()?.PreviousRemote(() =&gt; {});
+    }
+
+    destroy() {
+        this._cancellable.cancel();
+        if (this._ownerId)
+            this._bus.signal_unsubscribe(this._ownerId);
+        this._ownerId = 0;
+        for (const name of [...this._proxies.keys()])
+            this._remove(name);
+        this._onChange = null;
+    }
+}
+</code></pre></div></section>
+<section class="file" id="f-stylesheet-css"><header><h3><code>stylesheet.css</code></h3><span class="n">238 lines</span></header>
+<p class="role">All styling. Pill values copied from your Dynamic Music Pill settings.</p><div class="code"><pre><code class="language-css">/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Pill values mirror Dynamic Music Pill&#x27;s panel pill as configured on this
+ * desktop: 28px height, radius 22 (fully round), rgba(40,40,40,0.6) with
+ * transparency 60, 1px rgba(255,255,255,0.1) border, 0 2px 8px shadow at
+ * 15% and 6px edge margin. */
+
+.claude-island-button {
+    padding: 0 4px;
+    background: none;
+}
+
+.claude-island-pill {
+    height: 26px; /* + 1px border top and bottom = 28px */
+    min-width: 28px;
+    border-radius: 22px;
+    background-color: rgba(40, 40, 40, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    padding: 0 6px;
+    spacing: 6px;
+    transition-duration: 200ms;
+}
+
+.claude-island-pill:hover {
+    background-color: rgba(56, 56, 56, 0.7);
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+.claude-island-label {
+    color: #ffffff;
+    font-size: 10pt;
+    font-weight: 700;
+    padding-right: 4px;
+}
+
+/* Claude Code states (from ~/.cache/claude-status) */
+.claude-island-pill.working {
+    border-color: rgba(217, 119, 87, 0.55);
+    box-shadow: 0 0 10px rgba(217, 119, 87, 0.35);
+}
+
+.claude-island-pill.waiting {
+    border-color: rgba(245, 181, 69, 0.6);
+    box-shadow: 0 0 10px rgba(245, 181, 69, 0.35);
+}
+
+.claude-island-pill.done {
+    border-color: rgba(130, 210, 150, 0.5);
+}
+
+.claude-island-pill.flash {
+    background-color: rgba(255, 255, 255, 0.32);
+    border-color: rgba(255, 255, 255, 0.7);
+}
+
+/* ---- Expanded panel ---------------------------------------------------- */
+.claude-island-panel {
+    border-radius: 22px;
+    background-color: rgb(30, 30, 30);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    padding: 16px;
+}
+
+.claude-island-content {
+    spacing: 12px;
+    color: #ffffff;
+}
+
+.claude-island-header {
+    spacing: 8px;
+}
+
+.claude-island-title {
+    font-weight: 800;
+    font-size: 12pt;
+}
+
+.claude-island-status {
+    font-size: 9pt;
+    color: rgba(217, 119, 87, 1);
+    font-weight: 600;
+}
+
+.claude-island-ask-row {
+    spacing: 8px;
+}
+
+.claude-island-entry {
+    border-radius: 14px;
+    padding: 7px 12px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    selection-background-color: rgba(217, 119, 87, 0.6);
+    caret-color: #ffffff;
+}
+
+.claude-island-entry:focus {
+    border-color: rgba(217, 119, 87, 0.7);
+}
+
+.claude-island-send {
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    background-color: rgba(217, 119, 87, 0.9);
+    color: #ffffff;
+}
+
+.claude-island-send:hover { background-color: rgba(230, 136, 105, 1); }
+.claude-island-send.stop { background-color: rgba(255, 255, 255, 0.15); }
+.claude-island-send:focus { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5); }
+
+.claude-island-opt-row {
+    spacing: 8px;
+}
+
+.claude-island-seg {
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.06);
+    padding: 2px;
+    spacing: 2px;
+}
+
+.claude-island-seg-button {
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 9pt;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.claude-island-seg-button:hover { background-color: rgba(255, 255, 255, 0.08); }
+.claude-island-seg-button:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.claude-island-seg-button:checked {
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.claude-island-toggle {
+    border-radius: 10px;
+    padding: 2px 6px 2px 2px;
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.claude-island-toggle:hover { background-color: rgba(255, 255, 255, 0.06); }
+.claude-island-toggle:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+
+.claude-island-toggle-box {
+    spacing: 8px;
+}
+
+.claude-island-answer-box {
+    spacing: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 10px;
+}
+
+.claude-island-question {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+.claude-island-copy {
+    border-radius: 8px;
+    padding: 2px 8px;
+    font-size: 8pt;
+    color: rgba(255, 255, 255, 0.7);
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.claude-island-copy:hover { background-color: rgba(255, 255, 255, 0.14); }
+
+.claude-island-scroll {
+    max-height: 320px;
+}
+
+.claude-island-answer {
+    font-size: 10pt;
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.claude-island-answer.thinking {
+    font-style: italic;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.claude-island-answer.error {
+    color: #ff8a80;
+}
+
+/* ---- Media ------------------------------------------------------------- */
+.claude-island-label.track {
+    max-width: 260px;
+    font-weight: 800;
+}
+
+.claude-island-media {
+    spacing: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.claude-island-art {
+    border-radius: 10px;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.claude-island-track-title {
+    font-weight: 800;
+    font-size: 10.5pt;
+}
+
+.claude-island-track-artist {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.claude-island-media-button {
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.claude-island-media-button.play {
+    width: 38px;
+    height: 38px;
+    border-radius: 19px;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.claude-island-media-button:hover { background-color: rgba(255, 255, 255, 0.24); }
+.claude-island-media-button:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.claude-island-media-button:insensitive { color: rgba(255, 255, 255, 0.3); }
+</code></pre></div></section>
+<section class="file" id="f-schemas-org-gnome-shell-extensions-claude-island-gschema-xml"><header><h3><code>schemas/org.gnome.shell.extensions.claude-island.gschema.xml</code></h3><span class="n">27 lines</span></header>
+<p class="role">Saved choices: model, effort, continue.</p><div class="code"><pre><code class="language-xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;schemalist&gt;
+  &lt;schema id=&quot;org.gnome.shell.extensions.claude-island&quot; path=&quot;/org/gnome/shell/extensions/claude-island/&quot;&gt;
+    &lt;key name=&quot;model&quot; type=&quot;s&quot;&gt;
+      &lt;choices&gt;
+        &lt;choice value=&quot;opus&quot;/&gt;
+        &lt;choice value=&quot;sonnet&quot;/&gt;
+        &lt;choice value=&quot;haiku&quot;/&gt;
+      &lt;/choices&gt;
+      &lt;default&gt;&#x27;opus&#x27;&lt;/default&gt;
+      &lt;summary&gt;Model passed to claude --model&lt;/summary&gt;
+    &lt;/key&gt;
+    &lt;key name=&quot;effort&quot; type=&quot;s&quot;&gt;
+      &lt;choices&gt;
+        &lt;choice value=&quot;low&quot;/&gt;
+        &lt;choice value=&quot;medium&quot;/&gt;
+        &lt;choice value=&quot;high&quot;/&gt;
+      &lt;/choices&gt;
+      &lt;default&gt;&#x27;high&#x27;&lt;/default&gt;
+      &lt;summary&gt;Effort passed to claude --effort&lt;/summary&gt;
+    &lt;/key&gt;
+    &lt;key name=&quot;continue-conversation&quot; type=&quot;b&quot;&gt;
+      &lt;default&gt;false&lt;/default&gt;
+      &lt;summary&gt;Pass --continue so follow-up questions keep context&lt;/summary&gt;
+    &lt;/key&gt;
+  &lt;/schema&gt;
+&lt;/schemalist&gt;
+</code></pre></div></section>
+<section class="file" id="f-hooks-claude-island-status-sh"><header><h3><code>hooks/claude-island-status.sh</code></h3><span class="n">46 lines</span></header>
+<p class="role">Claude Code hook. Will be copied to ~/.claude/hooks/. Writes ~/.cache/claude-status.</p><div class="code"><pre><code class="language-bash">#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Claude Code hook for Claude Island.
+# Usage (from ~/.claude/settings.json hooks): claude-island-status.sh &lt;state&gt;
+#   state: working | waiting | done | idle | end (session closed)
+#
+# Each Claude session&#x27;s latest state is kept in ~/.cache/claude-island/sessions,
+# and the combined state is written to ~/.cache/claude-status:
+#   waiting  if any live session is waiting on you
+#   working  if any live session is working
+#   otherwise the state this event reported (done / idle)
+# Always exits 0 so it can never block or disturb Claude Code.
+
+state=&quot;$1&quot;
+cache=&quot;${XDG_CACHE_HOME:-$HOME/.cache}&quot;
+dir=&quot;$cache/claude-island/sessions&quot;
+out=&quot;$cache/claude-status&quot;
+stale_min=30   # ignore &quot;working&quot;/&quot;waiting&quot; sessions silent for this long (crashed)
+
+input=$(cat 2&gt;/dev/null)
+sid=$(printf &#x27;%s&#x27; &quot;$input&quot; | sed -n &#x27;s/.*&quot;session_id&quot;[[:space:]]*:[[:space:]]*&quot;\([A-Za-z0-9_.-]*\)&quot;.*/\1/p&#x27; | head -n1)
+mkdir -p &quot;$dir&quot; 2&gt;/dev/null || exit 0
+
+case &quot;$state&quot; in
+    end)  # A session closing right after it finished should still read &quot;done&quot;.
+          [ -n &quot;$sid&quot; ] &amp;&amp; rm -f &quot;$dir/$sid&quot;
+          [ &quot;$(cat &quot;$out&quot; 2&gt;/dev/null)&quot; = done ] &amp;&amp; state=done || state=idle ;;
+    working|waiting|done|idle) [ -n &quot;$sid&quot; ] &amp;&amp; printf &#x27;%s\n&#x27; &quot;$state&quot; &gt; &quot;$dir/$sid&quot; ;;
+    *) exit 0 ;;
+esac
+
+combined=&quot;$state&quot;
+live=$(find &quot;$dir&quot; -maxdepth 1 -type f -mmin -&quot;$stale_min&quot; -exec cat {} + 2&gt;/dev/null)
+if printf &#x27;%s\n&#x27; &quot;$live&quot; | grep -qx waiting; then
+    combined=waiting
+elif printf &#x27;%s\n&#x27; &quot;$live&quot; | grep -qx working; then
+    combined=working
+fi
+
+# Forget finished sessions after a day.
+find &quot;$dir&quot; -maxdepth 1 -type f -mmin +1440 -delete 2&gt;/dev/null
+
+# Atomic replace so the extension never reads a half-written file.
+tmp=&quot;$out.$$&quot;
+printf &#x27;%s\n&#x27; &quot;$combined&quot; &gt; &quot;$tmp&quot; &amp;&amp; mv -f &quot;$tmp&quot; &quot;$out&quot;
+exit 0
+</code></pre></div></section>
+<section class="file" id="f-hooks-hooks-json"><header><h3><code>hooks/hooks.json</code></h3><span class="n">32 lines</span></header>
+<p class="role">The hooks block that will be merged into ~/.claude/settings.json.</p><div class="code"><pre><code class="language-json">{
+  &quot;hooks&quot;: {
+    &quot;UserPromptSubmit&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;~/.claude/hooks/claude-island-status.sh working&quot;, &quot;timeout&quot;: 5 } ] }
+    ],
+    &quot;PreToolUse&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;~/.claude/hooks/claude-island-status.sh working&quot;, &quot;timeout&quot;: 5 } ] }
+    ],
+    &quot;PostToolUse&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;~/.claude/hooks/claude-island-status.sh working&quot;, &quot;timeout&quot;: 5 } ] }
+    ],
+    &quot;PostToolUseFailure&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;~/.claude/hooks/claude-island-status.sh working&quot;, &quot;timeout&quot;: 5 } ] }
+    ],
+    &quot;PermissionRequest&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;~/.claude/hooks/claude-island-status.sh waiting&quot;, &quot;timeout&quot;: 5 } ] }
+    ],
+    &quot;Notification&quot;: [
+      { &quot;matcher&quot;: &quot;elicitation_dialog|elicitation_url_dialog|agent_needs_input&quot;,
+        &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;~/.claude/hooks/claude-island-status.sh waiting&quot;, &quot;timeout&quot;: 5 } ] }
+    ],
+    &quot;Stop&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;~/.claude/hooks/claude-island-status.sh done&quot;, &quot;timeout&quot;: 5 } ] }
+    ],
+    &quot;StopFailure&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;~/.claude/hooks/claude-island-status.sh idle&quot;, &quot;timeout&quot;: 5 } ] }
+    ],
+    &quot;SessionEnd&quot;: [
+      { &quot;hooks&quot;: [ { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;~/.claude/hooks/claude-island-status.sh end&quot;, &quot;timeout&quot;: 5 } ] }
+    ]
+  }
+}
+</code></pre></div></section>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+try { window.hljs && hljs.highlightAll(); } catch (e) {}
+</script>

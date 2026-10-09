@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.claude-island" path="/org/gnome/shell/extensions/claude-island/">
+    <key name="model" type="s">
+      <choices>
+        <choice value="opus"/>
+        <choice value="sonnet"/>
+        <choice value="haiku"/>
+      </choices>
+      <default>'opus'</default>
+      <summary>Model passed to claude --model</summary>
+    </key>
+    <key name="effort" type="s">
+      <choices>
+        <choice value="low"/>
+        <choice value="medium"/>
+        <choice value="high"/>
+      </choices>
+      <default>'high'</default>
+      <summary>Effort passed to claude --effort</summary>
+    </key>
+    <key name="continue-conversation" type="b">
+      <default>false</default>
+      <summary>Pass --continue so follow-up questions keep context</summary>
+    </key>
+  </schema>
+</schemalist>
