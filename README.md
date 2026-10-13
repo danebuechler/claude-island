@@ -35,6 +35,11 @@ behind it.
   the dropdown shows up to 4 questions with their choices (single or
   multiple), an "Other" answer you can type, Send, Skip and Reply in
   terminal.
+- **Live sessions.** For each Claude Code session active in the last 30
+  minutes: its latest prompt, the steps it is taking (files read, commands
+  run, searches) and the files it edited with +N −M. Tap a file to see the
+  diff. Read from Claude Code's own transcripts, only while the dropdown is
+  open.
 - **Music.** Media controls in the panel (MPRIS), with Spotify album covers.
   When music plays the robots sing on the free space left of the clock. At
   work they keep singing.
@@ -58,7 +63,8 @@ gnome-extensions pack --force \
   --extra-source=banner.js --extra-source=status.js \
   --extra-source=panel.js --extra-source=ask.js --extra-source=media.js \
   --extra-source=usage.js --extra-source=mail.js --extra-source=mailbox.js \
-  --extra-source=approvals.js --extra-source=question.js --extra-source=permission-hook.sh --extra-source=LICENSE \
+  --extra-source=approvals.js --extra-source=question.js \
+  --extra-source=sessions.js --extra-source=permission-hook.sh --extra-source=LICENSE \
   --schema=schemas/org.gnome.shell.extensions.claude-island.gschema.xml .
 gnome-extensions install --force claude-island@danebuechler.shell-extension.zip
 glib-compile-schemas ~/.local/share/gnome-shell/extensions/claude-island@danebuechler/schemas
@@ -111,6 +117,8 @@ Remove the hook entries that run `claude-island-status.sh` and
   environment, so tools Claude runs don't inherit it. Panel requests left
   unanswered for 5 minutes are denied; terminal sessions fall back to the
   terminal's own prompt after 15 minutes.
+- **Session view:** reads `~/.claude/projects/*/<session>.jsonl` (last
+  512 KB) while the dropdown is open; nothing is copied or sent.
 - **Processes:** `claude -p` runs are stopped when you press Stop, when the
   extension is disabled, and (via `setpriv --pdeathsig`) if GNOME Shell
   exits.
@@ -128,8 +136,8 @@ GPL-3.0-or-later (see [LICENSE](LICENSE)).
 
 - MPRIS discovery and player selection adapted from
   [Dynamic Music Pill](https://github.com/Andbal23/dynamic-music-pill) (GPL-3.0).
-- The Always and "reply in terminal" approval choices and the question card
-  follow [Coucou](https://github.com/Louis-CFM/coucou) (MIT, Copyright (c)
+- The Always and "reply in terminal" approval choices, the question card
+  and the live session view follow [Coucou](https://github.com/Louis-CFM/coucou) (MIT, Copyright (c)
   2026 Louis Raillé). Coucou's name, Mochi character, icon and sounds are not
   used.
 - Plan usage approach adapted from

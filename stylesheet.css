@@ -358,6 +358,94 @@
 .claude-island-approval-button.allow:hover { background-color: rgb(232, 138, 106); }
 .claude-island-approval-button:focus { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5); }
 
+/* ---- Live sessions ------------------------------------------------------- */
+.claude-island-sessions-scroll { max-height: 280px; }
+.claude-island-sessions-list { spacing: 8px; padding-right: 6px; }
+
+.claude-island-session {
+    spacing: 3px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.claude-island-session-head { spacing: 7px; }
+
+.claude-island-session-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.35);
+}
+.claude-island-session-dot.working { background-color: rgb(217, 119, 87); }
+.claude-island-session-dot.waiting { background-color: rgb(245, 181, 69); }
+.claude-island-session-dot.done { background-color: rgb(110, 200, 120); }
+
+.claude-island-session-name {
+    font-size: 9.5pt;
+    font-weight: 700;
+}
+
+.claude-island-session-state,
+.claude-island-session-more,
+.claude-island-session-path {
+    font-size: 8pt;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.claude-island-session-prompt {
+    font-size: 8.5pt;
+    font-style: italic;
+    color: rgba(255, 255, 255, 0.72);
+    padding-bottom: 2px;
+}
+
+.claude-island-session-step {
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.68);
+}
+.claude-island-session-step.current { color: rgb(240, 160, 130); }
+
+.claude-island-session-edit {
+    border-radius: 5px;
+    padding: 3px 7px;
+    margin-top: 2px;
+    background-color: rgba(0, 0, 0, 0.25);
+    color: #ffffff;
+}
+.claude-island-session-edit:hover { background-color: rgba(255, 255, 255, 0.08); }
+.claude-island-session-edit:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+
+.claude-island-session-file {
+    font-family: monospace;
+    font-size: 8.5pt;
+}
+
+.claude-island-session-added {
+    font-family: monospace;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: rgb(126, 224, 138);
+    padding-left: 8px;
+}
+
+.claude-island-session-removed {
+    font-family: monospace;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: rgb(255, 138, 128);
+    padding-left: 6px;
+}
+
+.claude-island-session-diff {
+    font-family: monospace;
+    font-size: 8pt;
+    padding: 6px 8px;
+    border-radius: 5px;
+    background-color: rgba(0, 0, 0, 0.4);
+}
+
 /* ---- Claude's questions (AskUserQuestion) --------------------------------
  * Like the approval card, in the lavender of the answer bubble. */
 .claude-island-question {

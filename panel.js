@@ -16,6 +16,7 @@ import {MeadowBanner, GrassStrip} from './banner.js';
 import {UsageWatcher, formatResetIn} from './usage.js';
 import {describeSuggestion} from './approvals.js';
 import {QuestionCard} from './question.js';
+import {SessionView} from './sessions.js';
 
 const CARD_WIDTH = 420;
 const CONTENT_WIDTH = CARD_WIDTH - 2 * 2; // the card's 2px border; rows pad themselves
@@ -297,6 +298,11 @@ export const IslandPanel = GObject.registerClass({
         });
         this._answerBox.add_child(this._scroll);
         this._body.add_child(this._answerBox);
+
+        // What the running Claude Code sessions are doing.
+        this._sessions = new SessionView();
+        this._sessions.connect('resized', () => this._resizeCard());
+        this._body.add_child(this._sessions);
 
         this._content.add_child(new GrassStrip());
     }
@@ -736,6 +742,7 @@ export const IslandPanel = GObject.registerClass({
         this._isOpen = true;
 
         this._content.width = CONTENT_WIDTH;
+        this._sessions.setActive(true);
         this.show();
         this._card.remove_all_transitions();
         this._content.remove_all_transitions();
@@ -781,6 +788,7 @@ export const IslandPanel = GObject.registerClass({
         if (!this._isOpen)
             return;
         this._isOpen = false;
+        this._sessions.setActive(false);
 
         if (this._grab) {
             Main.popModal(this._grab);
