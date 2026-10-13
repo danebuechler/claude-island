@@ -18,6 +18,7 @@ import {describeSuggestion} from './approvals.js';
 import {QuestionCard} from './question.js';
 import {SessionView} from './sessions.js';
 import {ShelfView} from './shelf.js';
+import {ClipboardView} from './clipboard.js';
 
 const CARD_WIDTH = 420;
 const CONTENT_WIDTH = CARD_WIDTH - 2 * 2; // the card's 2px border; rows pad themselves
@@ -99,7 +100,7 @@ function describeRequest({tool, input}) {
 export const IslandPanel = GObject.registerClass({
     Signals: {'open-changed': {param_types: [GObject.TYPE_BOOLEAN]}},
 }, class IslandPanel extends St.Widget {
-    _init(island, settings, runner, media, approvals, shelf) {
+    _init(island, settings, runner, media, approvals, shelf, clips) {
         // Full-screen, invisible overlay: catches clicks outside the card.
         super._init({
             reactive: true,
@@ -117,6 +118,7 @@ export const IslandPanel = GObject.registerClass({
         this._media = media;
         this._approvals = approvals;
         this._shelf = shelf;
+        this._clips = clips;
         this._attachments = [];
         this._isOpen = false;
         this._grab = null;
@@ -329,7 +331,12 @@ export const IslandPanel = GObject.registerClass({
         });
         const tabs = new St.BoxLayout({style_class: 'claude-island-tray-tabs'});
         this._tray.add_child(tabs);
-        this._trayBody = new St.Bin({style_class: 'claude-island-tray-body', x_expand: true, visible: false});
+        this._trayBody = new St.Bin({
+            style_class: 'claude-island-tray-body',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+            visible: false,
+        });
         this._tray.add_child(this._trayBody);
         this._trayTabs = [];
         this._openTab = null;
@@ -342,6 +349,11 @@ export const IslandPanel = GObject.registerClass({
         });
         this._addTab(tabs, 'shelf', 'Shelf', 'folder-download-symbolic', this._shelfView,
             () => this._shelf.files.length);
+
+        this._clipView = new ClipboardView(this._clips);
+        this._clipView.connect('resized', () => this._resizeCard());
+        this._addTab(tabs, 'clipboard', 'Clipboard', 'edit-paste-symbolic', this._clipView,
+            () => this._clips.clips.length);
         this._body.add_child(this._tray);
     }
 
@@ -387,6 +399,12 @@ export const IslandPanel = GObject.registerClass({
         this._shelfView?.refresh();
         this._attachments = this._attachments.filter(f => this._shelf.files.includes(f));
         this._syncAttachments();
+        this._syncTabs();
+    }
+
+    /** The clipboard history changed. */
+    refreshClips() {
+        this._clipView?.refresh();
         this._syncTabs();
     }
 

@@ -5,6 +5,7 @@ dev/harness/*
 !dev/harness/fakespotify.js
 !dev/harness/maxwin.js
 !dev/harness/dragsrc.js
+!dev/harness/copysrc.js
 # Generated / personal files.
 schemas/gschemas.compiled
 review/

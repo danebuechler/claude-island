@@ -47,6 +47,9 @@ behind it.
   it into Files, a chat or an email), show it in Files, or attach it to a
   question; Claude gets read access to attached files' folders for that
   question only (`--add-dir`). The shelf keeps paths only.
+- **Clipboard history.** The last 5 things you copied (text, pictures or
+  files) since the computer started; click one to copy it again. Copies
+  that password managers mark as secret are skipped.
 - **Music.** Media controls in the panel (MPRIS), with Spotify album covers.
   When music plays the robots sing on the free space left of the clock. At
   work they keep singing.
@@ -72,6 +75,7 @@ gnome-extensions pack --force \
   --extra-source=usage.js --extra-source=mail.js --extra-source=mailbox.js \
   --extra-source=approvals.js --extra-source=question.js \
   --extra-source=sessions.js --extra-source=shelf.js --extra-source=drop-helper.js \
+  --extra-source=clipboard.js \
   --extra-source=permission-hook.sh --extra-source=LICENSE \
   --schema=schemas/org.gnome.shell.extensions.claude-island.gschema.xml .
 gnome-extensions install --force claude-island@danebuechler.shell-extension.zip
@@ -96,7 +100,7 @@ Then merge the `hooks` block from [`hooks/hooks.json`](hooks/hooks.json) into
 ```sh
 gnome-extensions uninstall claude-island@danebuechler
 rm ~/.claude/hooks/claude-island-status.sh ~/.claude/hooks/claude-island-permission.sh
-rm -rf ~/.cache/claude-status ~/.cache/claude-island ~/.local/share/claude-island
+rm -rf ~/.cache/claude-status ~/.cache/claude-island ~/.local/share/claude-island /tmp/claude-island-$(id -u)
 dconf reset -f /org/gnome/shell/extensions/claude-island/
 ```
 
@@ -130,6 +134,12 @@ Remove the hook entries that run `claude-island-status.sh` and
   `gjs`) is shown under the bar to receive the drop. It starts with the first
   drag, only reports the dropped files' paths, never reads them, and quits
   after 2 minutes without a drag.
+- **Clipboard history:** kept in `/tmp/claude-island-<uid>` (`0700`,
+  files `0600`). `/tmp` is in memory on Ubuntu and emptied at every restart.
+  Copies marked secret by password managers (`x-kde-passwordManagerHint`)
+  are never kept; anything else you copy is, so use Clear after copying a
+  password from somewhere that doesn't mark it. Turn it off with
+  `gsettings --schemadir ~/.local/share/gnome-shell/extensions/claude-island@danebuechler/schemas set org.gnome.shell.extensions.claude-island clipboard-history false`.
 - **Session view:** reads `~/.claude/projects/*/<session>.jsonl` (last
   512 KB) while the dropdown is open; nothing is copied or sent.
 - **Processes:** `claude -p` runs are stopped when you press Stop, when the

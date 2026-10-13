@@ -270,6 +270,8 @@ export const ShelfView = GObject.registerClass({
     _init(shelf) {
         super._init({
             style_class: 'claude-island-shelf',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
             orientation: Clutter.Orientation.VERTICAL,
         });
         this._shelf = shelf;

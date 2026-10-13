@@ -15,6 +15,7 @@ import {MediaWatcher} from './media.js';
 import {MailWatcher} from './mail.js';
 import {MailboxCard} from './mailbox.js';
 import {Shelf, DropZone} from './shelf.js';
+import {ClipboardHistory} from './clipboard.js';
 
 export default class ClaudeIslandExtension extends Extension {
     enable() {
@@ -36,8 +37,10 @@ export default class ClaudeIslandExtension extends Extension {
         this._island.setTrack(this._media.track);
         // Held files, and the drop zone that appears while you drag files.
         this._shelf = new Shelf(this._settings, () => this._panel?.refreshShelf());
+        // The last 5 copies, until restart.
+        this._clips = new ClipboardHistory(this._settings, () => this._panel?.refreshClips());
         this._panel = new IslandPanel(this._island, this._settings, this._runner, this._media,
-            this._approvals, this._shelf);
+            this._approvals, this._shelf, this._clips);
         this._dropZone = new DropZone(GLib.build_filenamev([this.path, 'drop-helper.js']), (paths, target) => {
             this._shelf.add(paths);
             if (target === 'ask') {
@@ -77,6 +80,8 @@ export default class ClaudeIslandExtension extends Extension {
         this._panel = null;
         this._shelf?.destroy();
         this._shelf = null;
+        this._clips?.destroy();
+        this._clips = null;
         this._runner?.destroy();
         this._runner = null;
         this._approvals?.destroy();

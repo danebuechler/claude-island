@@ -27,5 +27,9 @@
       <default>[]</default>
       <summary>Files held on the shelf (paths; the files stay where they are)</summary>
     </key>
+    <key name="clipboard-history" type="b">
+      <default>true</default>
+      <summary>Keep the last 5 copies (until restart) in the dropdown</summary>
+    </key>
   </schema>
 </schemalist>
