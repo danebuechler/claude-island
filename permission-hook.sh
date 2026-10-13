@@ -1,41 +1,96 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# PermissionRequest hook for questions asked from the Claude Island panel.
+# PermissionRequest hook for Claude Island: Claude's permission requests are
+# answered from the dropdown (Allow / Deny / Always / Reply in terminal).
 #
-# The panel passes this hook to its own `claude -p` runs with --settings,
-# giving the requests folder as the first argument. Any other Claude session
-# doesn't have the hook, and without a valid folder this exits silently so
-# the normal permission flow runs.
+# Two ways it is used:
+#   permission-hook.sh <dir>   the dropdown's own `claude -p` runs (passed
+#                              with --settings); unanswered requests are
+#                              denied after 5 minutes, since -p can't ask.
+#   permission-hook.sh --all   every Claude Code session (from
+#                              ~/.claude/settings.json). The terminal shows
+#                              its own prompt at the same time; whichever
+#                              you answer first wins (Claude stops this hook
+#                              when you answer in the terminal).
+#
+# Never blocks Claude: with --all it exits at once, giving no answer (so the
+# normal prompt is used), when Claude Island isn't running, and it gives up
+# quietly after 15 minutes, when the extension goes away, or when the
+# extension drops the request.
 #
 # Flow: write the request (Claude's hook JSON) to <dir>/<id>.json, wait for
-# the panel to write "allow" or "deny" to <dir>/<id>.answer, reply to Claude.
+# the extension to write <dir>/<id>.answer, reply to Claude with it.
+#
+# The Always and "reply in terminal" options follow Coucou
+# (https://github.com/Louis-CFM/coucou, MIT, Copyright (c) 2026 Louis
+# Raillé); no code from it is used here.
 
+mode=panel
 dir="${1:-}"
+if [ "$dir" = --all ]; then
+    mode=all
+    # The dropdown's own runs already have their own copy of this hook.
+    [ -n "${CLAUDE_ISLAND_PANEL_RUN:-}" ] && exit 0
+    dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/claude-island/permissions"
+fi
 [ -n "$dir" ] && [ -d "$dir" ] && [ -O "$dir" ] || exit 0
 
-wait_s=300
-id="$(date +%s%N)-$$"
+# Is Claude Island listening? It writes GNOME Shell's process id here.
+listening() {
+    local pid
+    pid=$(cat "$dir/.listening" 2>/dev/null) || return 1
+    case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+    kill -0 "$pid" 2>/dev/null
+}
+[ "$mode" = all ] && ! listening && exit 0
+
+if [ "$mode" = all ]; then
+    wait_s=900
+    id="s-$(date +%s%N)-$$"
+else
+    wait_s=300
+    id="p-$(date +%s%N)-$$"
+fi
 req="$dir/$id.json"
 ans="$dir/$id.answer"
 
+umask 077
 cat > "$req.tmp" && mv -f "$req.tmp" "$req" || exit 0
 trap 'rm -f "$req" "$req.tmp" "$ans"' EXIT
+# Answered in the terminal: Claude stops this hook. Clean up and go.
+trap 'exit 0' TERM HUP INT
 
 answer=""
 end=$((SECONDS + wait_s))
+n=0
 while [ $SECONDS -lt $end ]; do
     if [ -f "$ans" ]; then
         answer=$(cat "$ans")
         break
     fi
+    [ -f "$req" ] || exit 0             # the extension dropped it
+    n=$((n + 1))
+    if [ "$mode" = all ] && [ $((n % 5)) -eq 0 ] && ! listening; then
+        exit 0                          # Claude Island went away
+    fi
     sleep 0.2
 done
 
-if [ "$answer" = allow ]; then
-    printf '%s' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'
-elif [ -z "$answer" ]; then
-    printf '%s' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"No answer in Claude Island within 5 minutes, so this was not allowed."}}}'
-else
-    printf '%s' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user chose Deny in Claude Island."}}}'
-fi
+case "$answer" in
+    '{"hookSpecificOutput":'*)
+        # The full reply, written by the extension (Allow, Always, Deny).
+        printf '%s' "$answer" ;;
+    pass)
+        # "Reply in terminal": no answer, the terminal prompt decides.
+        ;;
+    allow)
+        printf '%s' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}' ;;
+    '')
+        # Nobody answered here. A terminal session still has its own prompt;
+        # the dropdown's own runs can't ask anywhere else, so deny.
+        [ "$mode" = panel ] &&
+            printf '%s' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"No answer in Claude Island within 5 minutes, so this was not allowed."}}}' ;;
+    *)
+        printf '%s' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"The user chose Deny in Claude Island."}}}' ;;
+esac
 exit 0

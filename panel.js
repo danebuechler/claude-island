@@ -14,6 +14,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {MeadowBanner, GrassStrip} from './banner.js';
 import {UsageWatcher, formatResetIn} from './usage.js';
+import {describeSuggestion} from './approvals.js';
 
 const CARD_WIDTH = 420;
 const CONTENT_WIDTH = CARD_WIDTH - 2 * 2; // the card's 2px border; rows pad themselves
@@ -95,7 +96,7 @@ function describeRequest({tool, input}) {
 export const IslandPanel = GObject.registerClass({
     Signals: {'open-changed': {param_types: [GObject.TYPE_BOOLEAN]}},
 }, class IslandPanel extends St.Widget {
-    _init(island, settings, runner, media) {
+    _init(island, settings, runner, media, approvals) {
         // Full-screen, invisible overlay: catches clicks outside the card.
         super._init({
             reactive: true,
@@ -111,6 +112,7 @@ export const IslandPanel = GObject.registerClass({
         this._settings = settings;
         this._runner = runner;
         this._media = media;
+        this._approvals = approvals;
         this._isOpen = false;
         this._grab = null;
 
@@ -138,7 +140,8 @@ export const IslandPanel = GObject.registerClass({
         this._clip.add_child(this._content);
 
         this._buildContent();
-        this._runner.onPermissions = requests => this._showApproval(requests);
+        this._unwatchApprovals = this._approvals.watch(requests => this._showApproval(requests));
+        this._showApproval(this._approvals.requests); // already waiting
         this._usage = new UsageWatcher(usage => this._setUsage(usage));
         this._setUsage(this._usage.usage); // cached numbers, if any
 
@@ -464,6 +467,10 @@ export const IslandPanel = GObject.registerClass({
         head.add_child(this._approvalCount);
         this._approval.add_child(head);
 
+        // Which Claude session is asking (terminal sessions only).
+        this._approvalWhere = new St.Label({style_class: 'claude-island-approval-where'});
+        this._approval.add_child(this._approvalWhere);
+
         this._approvalDetail = new St.Label({style_class: 'claude-island-approval-detail'});
         const ct = this._approvalDetail.clutter_text;
         ct.line_wrap = true;
@@ -471,13 +478,30 @@ export const IslandPanel = GObject.registerClass({
         ct.ellipsize = Pango.EllipsizeMode.NONE;
         this._approval.add_child(this._approvalDetail);
 
+        // What Always would save, in Claude's own terms.
+        this._alwaysLabel = new St.Label({style_class: 'claude-island-approval-always'});
+        this._alwaysLabel.clutter_text.line_wrap = true;
+        this._alwaysLabel.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+        this._approval.add_child(this._alwaysLabel);
+
         const buttons = new St.BoxLayout({
             style_class: 'claude-island-approval-buttons',
             x_align: Clutter.ActorAlign.END,
         });
+        // "Reply in terminal": the terminal's own prompt decides.
+        this._terminalButton = new St.Button({
+            style_class: 'claude-island-approval-button terminal',
+            label: 'In terminal',
+            can_focus: true,
+        });
         this._denyButton = new St.Button({
             style_class: 'claude-island-approval-button deny',
             label: 'Deny',
+            can_focus: true,
+        });
+        this._alwaysButton = new St.Button({
+            style_class: 'claude-island-approval-button always',
+            label: 'Always',
             can_focus: true,
         });
         this._allowButton = new St.Button({
@@ -485,9 +509,13 @@ export const IslandPanel = GObject.registerClass({
             label: 'Allow',
             can_focus: true,
         });
-        this._denyButton.connect('clicked', () => this._answer(false));
-        this._allowButton.connect('clicked', () => this._answer(true));
+        this._terminalButton.connect('clicked', () => this._answer('terminal'));
+        this._denyButton.connect('clicked', () => this._answer('deny'));
+        this._alwaysButton.connect('clicked', () => this._answer('always'));
+        this._allowButton.connect('clicked', () => this._answer('allow'));
+        buttons.add_child(this._terminalButton);
         buttons.add_child(this._denyButton);
+        buttons.add_child(this._alwaysButton);
         buttons.add_child(this._allowButton);
         this._approval.add_child(buttons);
 
@@ -503,8 +531,7 @@ export const IslandPanel = GObject.registerClass({
         if (!req) {
             if (this._approval.visible) {
                 this._approval.hide();
-                if (this._runner.running)
-                    this._setBusy(true);
+                this._setBusy(this._runner.running);
                 this._resizeCard();
             }
             return;
@@ -513,7 +540,19 @@ export const IslandPanel = GObject.registerClass({
         const {title, detail, tooLong} = describeRequest(req);
         this._approvalTitle.text = title;
         this._approvalDetail.text = detail;
+        const session = req.origin === 'session';
+        this._approvalWhere.text = session
+            ? `From Claude Code in ${GLib.path_get_basename(req.cwd || '?')} · the terminal is asking too`
+            : '';
+        this._approvalWhere.visible = session;
+        this._terminalButton.visible = session;
         this._allowButton.visible = !tooLong;
+        const always = !tooLong && req.suggestions.length > 0;
+        this._alwaysButton.visible = always;
+        this._alwaysLabel.text = always
+            ? `Always: ${req.suggestions.map(describeSuggestion).join('; ')}`
+            : '';
+        this._alwaysLabel.visible = always;
         this._approvalCount.text = requests.length > 1 ? `+${requests.length - 1} more` : '';
         this._banner.setMode('waiting');
         this._statusLabel.text = 'needs your OK';
@@ -531,9 +570,9 @@ export const IslandPanel = GObject.registerClass({
         this._resizeCard();
     }
 
-    _answer(allow) {
+    _answer(choice) {
         if (this._currentRequest)
-            this._runner.answer(this._currentRequest.id, allow);
+            this._approvals.answer(this._currentRequest.id, choice);
     }
 
     _segmented(parent, key, options) {
@@ -796,7 +835,8 @@ export const IslandPanel = GObject.registerClass({
         if (this._happyId)
             GLib.source_remove(this._happyId);
         this._happyId = 0;
-        this._runner.onPermissions = null;
+        this._unwatchApprovals?.();
+        this._unwatchApprovals = null;
         this._usage?.destroy();
         this._usage = null;
         if (this._usageTimerId)

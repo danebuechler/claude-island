@@ -23,9 +23,14 @@ behind it.
   done they tunnel back out.
 - **Quick-ask panel.** Click any empty part of the bar to open a panel that
   runs `claude -p` with a choice of model (Opus, Sonnet, Haiku) and effort
-  (low, medium, high), an optional "continue conversation" mode, plan usage
-  (5-hour session and week), and an approval card for tools Claude wants to
-  use from the panel.
+  (low, medium, high), an optional "continue conversation" mode and plan usage
+  (5-hour session and week).
+- **Approvals.** When any Claude Code session asks for permission, the
+  dropdown shows the full command or change with Allow, Deny, Always (saves
+  the same rule as the terminal's "don't ask again") and In terminal. The
+  terminal asks at the same time; whichever you answer first wins. If Claude
+  Island isn't running, the hook steps aside at once and the terminal asks
+  as usual.
 - **Music.** Media controls in the panel (MPRIS), with Spotify album covers.
   When music plays the robots sing on the free space left of the clock. At
   work they keep singing.
@@ -48,7 +53,8 @@ gnome-extensions pack --force \
   --extra-source=island.js --extra-source=robot.js --extra-source=scene.js \
   --extra-source=banner.js --extra-source=status.js \
   --extra-source=panel.js --extra-source=ask.js --extra-source=media.js \
-  --extra-source=usage.js --extra-source=mail.js --extra-source=mailbox.js --extra-source=permission-hook.sh --extra-source=LICENSE \
+  --extra-source=usage.js --extra-source=mail.js --extra-source=mailbox.js \
+  --extra-source=approvals.js --extra-source=permission-hook.sh --extra-source=LICENSE \
   --schema=schemas/org.gnome.shell.extensions.claude-island.gschema.xml .
 gnome-extensions install --force claude-island@danebuechler.shell-extension.zip
 glib-compile-schemas ~/.local/share/gnome-shell/extensions/claude-island@danebuechler/schemas
@@ -61,6 +67,7 @@ Log out and back in (Wayland), then `gnome-extensions enable claude-island@daneb
 ```sh
 mkdir -p ~/.claude/hooks
 install -m 755 hooks/claude-island-status.sh ~/.claude/hooks/
+install -m 755 permission-hook.sh ~/.claude/hooks/claude-island-permission.sh
 ```
 
 Then merge the `hooks` block from [`hooks/hooks.json`](hooks/hooks.json) into
@@ -70,13 +77,13 @@ Then merge the `hooks` block from [`hooks/hooks.json`](hooks/hooks.json) into
 
 ```sh
 gnome-extensions uninstall claude-island@danebuechler
-rm ~/.claude/hooks/claude-island-status.sh
+rm ~/.claude/hooks/claude-island-status.sh ~/.claude/hooks/claude-island-permission.sh
 rm -rf ~/.cache/claude-status ~/.cache/claude-island ~/.local/share/claude-island
 dconf reset -f /org/gnome/shell/extensions/claude-island/
 ```
 
-Remove the hook entries that run `claude-island-status.sh` from
-`~/.claude/settings.json`.
+Remove the hook entries that run `claude-island-status.sh` and
+`claude-island-permission.sh` from `~/.claude/settings.json`.
 
 ## Privacy and security
 
@@ -92,17 +99,17 @@ Remove the hook entries that run `claude-island-status.sh` from
   runs. Their text is shown in the mailbox card only; it is
   never stored or sent anywhere. Like the rest of the extension, the mailman
   is off on the lock screen.
-- **Approvals from the panel:** the approval card always shows the full
-  command or file content. Blank-line padding is made visible, and anything
+- **Approvals:** requests wait in a private folder
+  (`$XDG_RUNTIME_DIR/claude-island/permissions`, `0700`, RAM only). The
+  approval card always shows the full command or file content. Blank-line padding is made visible, and anything
   too long to review (over 1,500 characters or 30 lines) can only be denied.
   The approval hook receives its folder on the command line, not through the
-  environment, so tools Claude runs don't inherit it. Requests left
-  unanswered for 5 minutes are denied.
+  environment, so tools Claude runs don't inherit it. Panel requests left
+  unanswered for 5 minutes are denied; terminal sessions fall back to the
+  terminal's own prompt after 15 minutes.
 - **Processes:** `claude -p` runs are stopped when you press Stop, when the
   extension is disabled, and (via `setpriv --pdeathsig`) if GNOME Shell
   exits.
-- The terminal Claude Code sessions are untouched: the panel's approval hook
-  is passed only to the panel's own runs.
 
 ## Development
 
@@ -117,6 +124,9 @@ GPL-3.0-or-later (see [LICENSE](LICENSE)).
 
 - MPRIS discovery and player selection adapted from
   [Dynamic Music Pill](https://github.com/Andbal23/dynamic-music-pill) (GPL-3.0).
+- The Always and "reply in terminal" approval choices follow
+  [Coucou](https://github.com/Louis-CFM/coucou) (MIT, Copyright (c) 2026
+  Louis Raillé). Coucou's name, Mochi character, icon and sounds are not used.
 - Plan usage approach adapted from
   [Claudeland](https://github.com/FabioSM46/claudeland) (MIT; notice kept in `usage.js`).
 

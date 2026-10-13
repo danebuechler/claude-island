@@ -13,7 +13,10 @@
       { "hooks": [ { "type": "command", "command": "~/.claude/hooks/claude-island-status.sh working", "timeout": 5 } ] }
     ],
     "PermissionRequest": [
-      { "hooks": [ { "type": "command", "command": "~/.claude/hooks/claude-island-status.sh waiting", "timeout": 5 } ] }
+      { "hooks": [
+        { "type": "command", "command": "~/.claude/hooks/claude-island-status.sh waiting", "timeout": 5 },
+        { "type": "command", "command": "~/.claude/hooks/claude-island-permission.sh --all", "timeout": 960 }
+      ] }
     ],
     "Notification": [
       { "matcher": "elicitation_dialog|elicitation_url_dialog|agent_needs_input",

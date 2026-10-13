@@ -10,6 +10,7 @@ import {ClaudeIsland} from './island.js';
 import {StatusWatcher} from './status.js';
 import {IslandPanel} from './panel.js';
 import {ClaudeRunner} from './ask.js';
+import {ApprovalBroker} from './approvals.js';
 import {MediaWatcher} from './media.js';
 import {MailWatcher} from './mail.js';
 import {MailboxCard} from './mailbox.js';
@@ -24,13 +25,15 @@ export default class ClaudeIslandExtension extends Extension {
         this._status = new StatusWatcher((state, prev) => this._island.setStatus(state, prev));
 
         this._settings = this.getSettings();
-        this._runner = new ClaudeRunner(GLib.build_filenamev([this.path, 'permission-hook.sh']));
+        // Claude's permission requests (from any session) wait here for the dropdown.
+        this._approvals = new ApprovalBroker();
+        this._runner = new ClaudeRunner(GLib.build_filenamev([this.path, 'permission-hook.sh']), this._approvals);
         this._media = new MediaWatcher(track => {
             this._island.setTrack(track);
             this._panel?.setTrack(track);
         });
         this._island.setTrack(this._media.track);
-        this._panel = new IslandPanel(this._island, this._settings, this._runner, this._media);
+        this._panel = new IslandPanel(this._island, this._settings, this._runner, this._media, this._approvals);
         this._panel.setTrack(this._media.track);
         this._island.connect('activate', () => this._panel.toggle());
 
@@ -60,6 +63,8 @@ export default class ClaudeIslandExtension extends Extension {
         this._panel = null;
         this._runner?.destroy();
         this._runner = null;
+        this._approvals?.destroy();
+        this._approvals = null;
         this._media?.destroy();
         this._media = null;
         this._settings = null;
