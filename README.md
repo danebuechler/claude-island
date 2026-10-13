@@ -3,7 +3,8 @@
 A GNOME Shell 50 extension that turns the whole top bar into a little pixel-art
 world for [Claude Code](https://claude.com/claude-code): an orange robot and its
 lavender girlfriend live in a meadow behind your top bar buttons, go to work in
-their mountain home while Claude is working, and sing along to your music.
+their mountain home while Claude is working, sing along to your music, and a
+little mailman robot delivers your notifications.
 
 Everything already in the top bar (clock, indicators, quick settings, other
 extensions) stays exactly where it is and keeps working; the scene is drawn
@@ -26,9 +27,17 @@ behind it.
   (5-hour session and week), and an approval card for tools Claude wants to
   use from the panel.
 - **Music.** Media controls in the panel (MPRIS), with Spotify album covers.
-  When music plays the robots sing on the free space left of the clock, with
-  the current lyric line shown karaoke-style and synced to the song (lyrics
-  from [LRCLIB](https://lrclib.net)). At work they keep singing.
+  When music plays the robots sing on the free space left of the clock. At
+  work they keep singing.
+- **Mail.** A mailbox stands right of the workspace dots. When a notification
+  arrives, a mailman robot drives over from the left in his mail truck, hops
+  out, posts it in the mailbox and drives off. While anything is unread, a
+  little blue flag with a soft glow is up on the mailbox's side. Click the
+  mailbox to see all unread notifications: click one to open it, × to
+  dismiss it, or Clear all. Instagram messages from Emma are delivered first
+  and pinned to the top. The mailman follows GNOME's own banner rules (Do Not
+  Disturb, per-app banner settings); the mailbox lists the same notifications
+  as GNOME's notification list.
 - **Light on CPU.** Static scenery is drawn once; sprites move by actor
   translation; one timer per scene runs only while something moves.
 
@@ -37,9 +46,9 @@ behind it.
 ```sh
 gnome-extensions pack --force \
   --extra-source=island.js --extra-source=robot.js --extra-source=scene.js \
-  --extra-source=banner.js --extra-source=lyrics.js --extra-source=status.js \
+  --extra-source=banner.js --extra-source=status.js \
   --extra-source=panel.js --extra-source=ask.js --extra-source=media.js \
-  --extra-source=usage.js --extra-source=permission-hook.sh --extra-source=LICENSE \
+  --extra-source=usage.js --extra-source=mail.js --extra-source=mailbox.js --extra-source=permission-hook.sh --extra-source=LICENSE \
   --schema=schemas/org.gnome.shell.extensions.claude-island.gschema.xml .
 gnome-extensions install --force claude-island@danebuechler.shell-extension.zip
 glib-compile-schemas ~/.local/share/gnome-shell/extensions/claude-island@danebuechler/schemas
@@ -72,14 +81,17 @@ Remove the hook entries that run `claude-island-status.sh` from
 ## Privacy and security
 
 - **Network:** the extension contacts only `api.anthropic.com` (plan usage,
-  using Claude Code's own sign-in token, which is never logged or stored),
-  `lrclib.net` (lyrics: title, artist, album and length of songs from music
-  apps only; never browser tabs or videos) and Spotify's image servers
+  using Claude Code's own sign-in token, which is never logged or stored)
+  and Spotify's image servers
   (`*.scdn.co`, `*.spotifycdn.com`) for album covers. Covers from any other
   address are ignored.
 - **Caches** (`~/.cache/claude-island`, `~/.local/share/claude-island`) are
-  created private (`0700`) and hold only usage percentages, lyrics, covers and
-  the panel's Claude conversations.
+  created private (`0700`) and hold only usage percentages, covers and the
+  panel's Claude conversations.
+- **Notifications** are read from GNOME Shell's own list while the extension
+  runs. Their text is shown in the mailbox card only; it is
+  never stored or sent anywhere. Like the rest of the extension, the mailman
+  is off on the lock screen.
 - **Approvals from the panel:** the approval card always shows the full
   command or file content. Blank-line padding is made visible, and anything
   too long to review (over 1,500 characters or 30 lines) can only be denied.
@@ -107,6 +119,5 @@ GPL-3.0-or-later (see [LICENSE](LICENSE)).
   [Dynamic Music Pill](https://github.com/Andbal23/dynamic-music-pill) (GPL-3.0).
 - Plan usage approach adapted from
   [Claudeland](https://github.com/FabioSM46/claudeland) (MIT; notice kept in `usage.js`).
-- Lyrics from [LRCLIB](https://lrclib.net).
 
 Unofficial; not affiliated with Anthropic.

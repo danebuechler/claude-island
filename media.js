@@ -39,9 +39,6 @@ const MPRIS_IFACE = `
     <method name="PlayPause"/>
     <method name="Next"/>
     <method name="Previous"/>
-    <signal name="Seeked">
-      <arg type="x" name="Position"/>
-    </signal>
   </interface>
 </node>`;
 
@@ -61,7 +58,6 @@ export class MediaWatcher {
         this._lastActionTime = 0;
         this._lastWinner = null;
         this._track = null;
-        this._pos = {value: 0, at: 0, playing: false}; // seconds, monotonic µs
         this._artSession = new Soup.Session({timeout: 20});
         this._artPending = new Set();
 
@@ -119,10 +115,6 @@ export class MediaWatcher {
                     proxy._lastPlayingTime = Date.now();
                 this._update();
             });
-            proxy._seekId = proxy.connectSignal('Seeked', (_p, _sender, [usec]) => {
-                if (name === this._lastWinner)
-                    this._setPosition(usec);
-            });
             this._proxies.set(name, proxy);
             this._update();
         }, this._cancellable, Gio.DBusProxyFlags.NONE);
@@ -132,8 +124,6 @@ export class MediaWatcher {
         const proxy = this._proxies.get(name);
         if (proxy?._propsId)
             proxy.disconnect(proxy._propsId);
-        if (proxy?._seekId)
-            proxy.disconnectSignal(proxy._seekId);
         this._proxies.delete(name);
     }
 
@@ -192,49 +182,9 @@ export class MediaWatcher {
         const key = JSON.stringify(track);
         if (key === this._lastKey)
             return;
-        const songChanged = track?.title !== this._track?.title || track?.busName !== this._track?.busName;
         this._lastKey = key;
         this._track = track;
-        // Any change (new song, play/pause) re-reads the exact position.
-        if (track)
-            this.syncPosition();
-        if (songChanged && track)
-            this._pos = {value: 0, at: GLib.get_monotonic_time(), playing: track.playing};
         this._onChange?.(track);
-    }
-
-    // ---- playback position (for synced lyrics) -----------------------------
-
-    /** Current position in seconds, extrapolated between reads. */
-    getPosition() {
-        const p = this._pos;
-        return p.playing ? p.value + (GLib.get_monotonic_time() - p.at) / 1e6 : p.value;
-    }
-
-    _setPosition(usec) {
-        this._pos = {
-            value: Number(usec) / 1e6,
-            at: GLib.get_monotonic_time(),
-            playing: !!this._track?.playing,
-        };
-    }
-
-    /** Ask the player for its exact position (cheap; done every few seconds). */
-    syncPosition() {
-        const name = this._lastWinner;
-        if (!name)
-            return;
-        this._bus.call(name, MPRIS_PATH, 'org.freedesktop.DBus.Properties', 'Get',
-            new GLib.Variant('(ss)', ['org.mpris.MediaPlayer2.Player', 'Position']),
-            null, Gio.DBusCallFlags.NONE, 2000, this._cancellable, (conn, res) => {
-                try {
-                    const [v] = conn.call_finish(res).deepUnpack();
-                    if (name === this._lastWinner)
-                        this._setPosition(v.deepUnpack());
-                } catch (e) {
-                    // player gone, or no Position support
-                }
-            });
     }
 
     // ---- Spotify cover art ---------------------------------------------------

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Claude Island: a pop-down top bar pill for Claude Code.
+// Claude Island: the top bar becomes a little world for Claude Code, with a
+// Claude panel, music, and a mailman who delivers your notifications.
 
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -10,6 +11,8 @@ import {StatusWatcher} from './status.js';
 import {IslandPanel} from './panel.js';
 import {ClaudeRunner} from './ask.js';
 import {MediaWatcher} from './media.js';
+import {MailWatcher} from './mail.js';
+import {MailboxCard} from './mailbox.js';
 
 export default class ClaudeIslandExtension extends Extension {
     enable() {
@@ -26,14 +29,33 @@ export default class ClaudeIslandExtension extends Extension {
             this._island.setTrack(track);
             this._panel?.setTrack(track);
         });
-        this._island.setMedia(this._media);
         this._island.setTrack(this._media.track);
         this._panel = new IslandPanel(this._island, this._settings, this._runner, this._media);
         this._panel.setTrack(this._media.track);
         this._island.connect('activate', () => this._panel.toggle());
+
+        // Mail: unread notifications fill the mailbox, new ones bring the mailman.
+        this._mail = new MailWatcher({
+            onChange: unread => {
+                this._island.setMailCount(unread.length);
+                this._mailbox?.refresh();
+            },
+            onMail: () => this._island.sendMailman(),
+        });
+        this._island.setMail(this._mail);
+        this._island.setMailCount(this._mail.unread.length);
+        this._mailbox = new MailboxCard(this._island, this._mail);
+        this._island.connect('mailbox', () => {
+            this._panel.close();
+            this._mailbox.toggle();
+        });
     }
 
     disable() {
+        this._mailbox?.destroy();
+        this._mailbox = null;
+        this._mail?.destroy();
+        this._mail = null;
         this._panel?.destroy();
         this._panel = null;
         this._runner?.destroy();

@@ -2,7 +2,8 @@
 // Claude Island in the top bar: the whole bar becomes the robots' meadow
 // (scene.js), drawn behind every existing button. Nothing in the bar is
 // moved or replaced. A click on any empty part of the bar opens the Claude
-// panel, which grows out of the spot that was clicked.
+// panel, which grows out of the spot that was clicked; a click on the
+// mailbox opens the mailbox instead.
 
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -12,14 +13,12 @@ import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {TopBarScene} from './scene.js';
-import {LyricsFetcher} from './lyrics.js';
 
 const DONE_FLASH_MS = 2600;
-const LYRIC_TICK_MS = 125;    // karaoke highlight refresh while playing
-const RESYNC_EVERY_MS = 2000; // re-read the player's exact position
+const NEXT_LETTER_MS = 1500;  // pause between two deliveries
 
 export const ClaudeIsland = GObject.registerClass({
-    Signals: {'activate': {}},
+    Signals: {'activate': {}, 'mailbox': {}},
 }, class ClaudeIsland extends TopBarScene {
     _init() {
         super._init();
@@ -27,9 +26,8 @@ export const ClaudeIsland = GObject.registerClass({
         this._track = null;
         this._flashId = 0;
         this._laterId = 0;
-        this._lyricsFetcher = new LyricsFetcher();
-        this._lyrics = null;       // [{time, text}] for the current song
-        this._media = null;
+        this._mail = null;
+        this._nextLetterId = 0;
 
         // An invisible spot the panel grows out of: where the bar was clicked.
         this._anchor = new St.Widget({opacity: 0});
@@ -44,17 +42,19 @@ export const ClaudeIsland = GObject.registerClass({
             this._laterId = 0;
             this._panel?.disconnectObject(this);
             this._panel?._clickGesture?.disconnectObject(this);
+            if (this._panel && this._origDraggable)
+                delete this._panel._getDraggableWindowForPosition;
+            this._origDraggable = null;
             global.display.disconnectObject(this);
             if (this._grabEndId)
                 global.display.disconnect(this._grabEndId);
             this._grabEndId = 0;
             for (const b of this._boxes ?? [])
                 b.disconnectObject(this);
-            this._stopLyrics();
-            if (this._retryId)
-                GLib.source_remove(this._retryId);
-            this._retryId = 0;
-            this._lyricsFetcher.destroy();
+            if (this._nextLetterId)
+                GLib.source_remove(this._nextLetterId);
+            this._nextLetterId = 0;
+            this._mail = null;
         });
         this._render();
     }
@@ -74,6 +74,17 @@ export const ClaudeIsland = GObject.registerClass({
         // gesture already claims presses on empty space (to drag maximized
         // windows), so we listen to it rather than compete with it.
         panel._clickGesture?.connectObject('recognize', () => this._onBarPress(), this);
+        // But a press on the mailbox is for the mailbox: don't let it grab
+        // the maximized window underneath and drag it around.
+        const draggable = panel._getDraggableWindowForPosition;
+        if (typeof draggable === 'function' &&
+            !Object.hasOwn(panel, '_getDraggableWindowForPosition')) {
+            this._origDraggable = draggable;
+            panel._getDraggableWindowForPosition = stageX => {
+                const [px] = this.get_transformed_position();
+                return this.mailHit(stageX - px) ? null : draggable.call(panel, stageX);
+            };
+        }
         global.display.connectObject('grab-op-begin', (_d, win) => {
             this._lastGrab = win ? {win, rect: win.get_frame_rect(), at: GLib.get_monotonic_time()} : null;
         }, this);
@@ -98,6 +109,11 @@ export const ClaudeIsland = GObject.registerClass({
         const gx = this._panel._clickGesture.get_coords_abs()?.x ?? 0;
         const x = gx > 0 ? gx : global.get_pointer()[0];
         const [px] = this.get_transformed_position();
+        // The mailbox: open the mailbox.
+        if (this.mailHit(x - px)) {
+            this.emit('mailbox');
+            return;
+        }
         this._anchor.translation_x = Math.round(x - px - 20);
         const g = this._lastGrab;
         const dragging = g && GLib.get_monotonic_time() - g.at < 100 * 1000;
@@ -149,12 +165,15 @@ export const ClaudeIsland = GObject.registerClass({
         const gapL = center.x2, gapR = rightStart;
 
         // The stage: free space between the workspace dots and the clock.
+        // The mailbox stands at its left end (if there's room for the mail
+        // truck), the robots sing at its right end.
         const left = p._leftBox.get_allocation_box();
         const leftKids = p._leftBox.get_children().filter(c => c.visible && c.width > 0);
         const leftEnd = leftKids.length ? left.x1 + leftKids[leftKids.length - 1].get_allocation_box().x2 : left.x1;
         const firstCenter = p._centerBox.get_children().find(c => c.visible && c.width > 0);
         const centerStart = firstCenter ? center.x1 + firstCenter.get_allocation_box().x1 : center.x1;
         this.setStage(leftEnd + 10, centerStart - 10);
+        this.setMailbox(centerStart - leftEnd > 240 ? leftEnd + 22 : null);
 
         // Where the bar's buttons are, so the scenery can keep clear of them.
         const ranges = [];
@@ -198,114 +217,38 @@ export const ClaudeIsland = GObject.registerClass({
         this._render();
     }
 
-    /** The MediaWatcher, for the playback position used to sync lyrics. */
-    setMedia(media) {
-        this._media = media;
-    }
-
     setTrack(track) {
-        const prev = this._track;
         this._track = track;
         this.setMusic(!!track?.playing);
-        const song = track ? `${track.busName}\n${track.title}\n${track.artist}` : null;
-        if (song !== this._song) {
-            this._song = song;
-            this._lyrics = null;
-            this._lyricIndex = 0;
-            this._lyricHook = null;  // the old song's lyrics are gone
-            if (this._retryId)
-                GLib.source_remove(this._retryId);
-            this._retryId = 0;
-            this.setLyric(null);
-            if (track?.title && this._isMusicApp(track))
-                this._loadLyrics(track, song);
-        }
-        if (prev?.playing !== track?.playing)
-            this._syncLyricTimer();
-        this._showLyric();
         this._render();
     }
 
-    // Lyrics are looked up only for music players, so the titles of videos
-    // and browser tabs are never sent to the lyrics service.
-    _isMusicApp(track) {
-        return /^(spotify|rhythmbox|elisa|lollypop|amberol|strawberry|clementine|audacious|quodlibet|tauon|cmus|mpd|g4music|gapless|io\.bassi\.Amberol)/i
-            .test(track.busName.replace(/^org\.mpris\.MediaPlayer2\./, ''));
+    /** The MailWatcher: unread notifications and the mailman's deliveries. */
+    setMail(mail) {
+        this._mail = mail;
     }
 
-    async _loadLyrics(track, song, attempt = 1) {
-        const result = await this._lyricsFetcher.get(track);
-        if (song !== this._song)
-            return; // the song changed meanwhile
-        if (result === undefined && attempt < 3) {
-            // The lookup failed (offline?): try again a little later.
-            this._retryId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 20, () => {
-                this._retryId = 0;
-                if (song === this._song)
-                    this._loadLyrics(track, song, attempt + 1);
-                return GLib.SOURCE_REMOVE;
-            });
+    /** New mail is waiting: send the mailman if he isn't already out. */
+    sendMailman() {
+        if (!this._mail || this.delivering || this._nextLetterId)
             return;
+        let letter;
+        while ((letter = this._mail.takeNext())) {
+            if (this.deliver(letter))
+                return;
+            // He can't go (no room for the mailbox, or animations are off):
+            // the mail just waits in the mailbox.
         }
-        this._lyrics = result?.lines?.length ? result.lines : null;
-        this._syncLyricTimer();
-        this._showLyric();
     }
 
-    // Lyrics follow the player's position, extrapolated between reads and
-    // re-read from the player every 2 s (and on every play/pause/seek). They
-    // update in the scene's own frames (see _lyricHook), which also wake up
-    // exactly when the next line starts. Nothing runs while paused.
-    _syncLyricTimer() {
-        this._lyricHook = this._lyrics && this._track?.playing && this._media
-            ? () => this._lyricTick() : null;
-        this._showLyric();
-        this._wake();
-    }
-
-    _lyricTick() {
-        const lines = this._lyrics;
-        if (!lines || !this._media)
-            return Infinity;
-        const now = GLib.get_monotonic_time();
-        if (!this._lastSync || now - this._lastSync > RESYNC_EVERY_MS * 1000) {
-            this._lastSync = now;
-            this._media.syncPosition();
-        }
-        this._showLyric();
-        const i = this._lyricIndex ?? 0;
-        const untilNext = i + 1 < lines.length
-            ? lines[i + 1].time - this._media.getPosition() : Infinity;
-        return Math.max(0.01, Math.min(LYRIC_TICK_MS / 1000, untilNext));
-    }
-
-    _stopLyrics() {
-        this._lyricHook = null;
-    }
-
-    _showLyric() {
-        const lines = this._lyrics;
-        if (!lines || !this._track || !this._media) {
-            this.setLyric(null);
+    _onDeliveryDone() {
+        if (this._nextLetterId)
             return;
-        }
-        const pos = this._media.getPosition();
-        // The last line whose time has come.
-        let i = this._lyricIndex ?? 0;
-        if (i >= lines.length || lines[i].time > pos)
-            i = 0;
-        while (i + 1 < lines.length && lines[i + 1].time <= pos)
-            i++;
-        this._lyricIndex = i;
-        if (pos < lines[0].time) {
-            this.setLyric('♪', 0);
-            return;
-        }
-        const start = lines[i].time;
-        const end = i + 1 < lines.length ? lines[i + 1].time : start + 4;
-        // Sung over most of the gap to the next line, like karaoke.
-        const span = Math.max(0.5, (end - start) * 0.9);
-        this.setLyric(lines[i].text, (pos - start) / span);
+        this._nextLetterId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, NEXT_LETTER_MS, () => {
+            this._nextLetterId = 0;
+            this.sendMailman();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _desiredMode() {

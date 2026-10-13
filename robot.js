@@ -4,7 +4,8 @@
 // scale. Used by the top bar scene and the panel banner.
 //
 // Modes: idle, working (bobs), waiting (amber glow), done (happy eyes),
-// singing (sways, sings, music notes).
+// singing (sways, sings, music notes). The mailman wears a cap and a mail
+// bag and holds a letter.
 
 import Cairo from 'cairo';
 
@@ -12,6 +13,11 @@ const BODY = [0.851, 0.467, 0.341];   // Claude orange, #D97757
 const EYE = [0.11, 0.11, 0.12];
 const GLOW_WORKING = [1.0, 0.64, 0.45];
 const GLOW_WAITING = [0.96, 0.71, 0.27];
+const CAP = [0.13, 0.20, 0.40];
+const CAP_BADGE = [0.92, 0.80, 0.40];
+const BAG = [0.52, 0.34, 0.19];
+const BAG_DARK = [0.40, 0.25, 0.13];
+const ENVELOPE_LINE = [0.55, 0.60, 0.70];
 
 function roundedRect(cr, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
@@ -66,8 +72,11 @@ export {BODY as ROBOT_ORANGE};
  * @param {boolean} [st.glow] - draw the working/waiting glow
  * @param {number[]} [st.body] - body colour (defaults to Claude orange)
  * @param {boolean} [st.sing] - sing along (notes and mouth) whatever the mode
+ * @param {boolean} [st.mailman] - postal cap and mail bag
+ * @param {boolean} [st.letter] - a letter in the right hand
  */
-export function paintRobot(cr, {t, mode, eyeOpen = 1, wave = -1, look = 0, armSwing = null, glow = true, body = BODY, sing = false}) {
+export function paintRobot(cr, {t, mode, eyeOpen = 1, wave = -1, look = 0, armSwing = null, glow = true,
+    body = BODY, sing = false, mailman = false, letter = false}) {
     const busy = mode === 'working' || mode === 'waiting';
     const singing = mode === 'singing';
     const voice = singing || sing; // notes and an open mouth
@@ -126,10 +135,39 @@ export function paintRobot(cr, {t, mode, eyeOpen = 1, wave = -1, look = 0, armSw
     arm(cr, 3.8, 13.6, leftAngle, leftDy);
     arm(cr, 22.2, 13.6, rightAngle, rightDy);
     cr.fill();
+    if (letter) {
+        // A white envelope at the tip of the right arm.
+        cr.save();
+        cr.translate(22.2, 13.6 + rightDy);
+        cr.rotate(rightAngle);
+        cr.translate(0, 4.4);
+        cr.rotate(-rightAngle);
+        cr.setSourceRGB(1, 1, 1);
+        cr.rectangle(-2.2, -1.6, 5.4, 3.8);
+        cr.fill();
+        cr.setSourceRGB(...ENVELOPE_LINE);
+        cr.setLineWidth(0.5);
+        cr.moveTo(-2.2, -1.6);
+        cr.lineTo(0.5, 0.6);
+        cr.lineTo(3.2, -1.6);
+        cr.stroke();
+        cr.restore();
+    }
 
     // Face.
+    cr.setSourceRGB(...body);
     roundedRect(cr, 5.5, 5, 15, 15, 4.2);
     cr.fill();
+
+    // Mail bag at his hip, with its flap.
+    if (mailman) {
+        cr.setSourceRGB(...BAG);
+        roundedRect(cr, 2.4, 15.4, 6.6, 5.4, 1.2);
+        cr.fill();
+        cr.setSourceRGB(...BAG_DARK);
+        cr.rectangle(2.4, 15.4, 6.6, 1.7);
+        cr.fill();
+    }
 
     // Eyes: happy arcs when done or singing, otherwise blinking dots.
     cr.setSourceRGB(...EYE);
@@ -152,6 +190,20 @@ export function paintRobot(cr, {t, mode, eyeOpen = 1, wave = -1, look = 0, armSw
             cr.restore();
             cr.fill();
         }
+    }
+
+    // Postal cap: crown over the top of the head, brim to the front, badge.
+    if (mailman) {
+        const front = look >= 0 ? 1 : -1;
+        cr.setSourceRGB(...CAP);
+        roundedRect(cr, 5.1, 2.6, 15.8, 4.6, 1.8);
+        cr.fill();
+        cr.rectangle(front > 0 ? 14 : 3.2, 6.2, 8.8, 1.5);
+        cr.fill();
+        cr.setSourceRGB(...CAP_BADGE);
+        cr.rectangle(12 + front * 1.6, 3.6, 2, 1.8);
+        cr.fill();
+        cr.setSourceRGB(...EYE);
     }
 
     // Singing mouth: an "o" that opens and closes with the beat.

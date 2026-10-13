@@ -11,6 +11,12 @@
 // An amber "!" appears when Claude needs approval. When the work is done
 // they dive into the floor, tunnel back and pop out in the meadow.
 //
+// Mail: a mailbox stands in the free space right of the workspace dots. Its
+// little blue flag pops up (with a soft glow) while there is unread mail.
+// When a notification comes in, a mailman drives over from the left in his
+// mail truck, hops out, walks over and posts it in the mailbox, and drives
+// off again.
+//
 // Built for low CPU use: static scenery is drawn once per change into its
 // own layers, characters and effects are small sprites moved by actor
 // translation (effects are shown and hidden with opacity, which never
@@ -24,13 +30,12 @@ import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import Cairo from 'cairo';
-import Pango from 'gi://Pango';
 
 import {paintRobot, ROBOT_ORANGE} from './robot.js';
 
 const TICK_MOVE = 1 / 30;
 const TICK_ANIM = 1 / 6;
-const TICK_SING = 1 / 8;     // singing + karaoke, in the same frames
+const TICK_SING = 1 / 8;     // singing mouths and notes
 const SWAY_EVERY = 6;
 const CELL = 2;
 const ROBOT = 22;
@@ -43,6 +48,12 @@ const MOUNTAIN_W = 214;
 const ROOM_X = 32;          // the room's left edge inside the mountain
 const ROOM_W = 150;
 const ROOM_TOP = 8;
+const TRUCK_W = 44;
+const TRUCK_H = 22;
+const DRIVE_SPEED = 170;    // the mail truck
+const DOOR = 30;            // the truck's door, from its back end
+const MAILBOX_W = 16;
+const FLAG = 18;            // the flag's sprite, with room for its glow
 
 const LAVENDER = [0.71, 0.58, 0.90];
 const GRASS = [[0.24, 0.48, 0.25], [0.31, 0.60, 0.29], [0.40, 0.72, 0.35]];
@@ -52,6 +63,14 @@ const DIRT = [0.29, 0.20, 0.13];
 const DIRT_DARK = [0.22, 0.15, 0.10];
 const DIRT_LIGHT = [0.38, 0.27, 0.18];
 const HEART = [0.96, 0.45, 0.55];
+const POSTAL_BLUE = [0.47, 0.60, 0.82];
+const USPS_BLUE = [0.20, 0.34, 0.66];
+const USPS_RED = [0.82, 0.20, 0.22];
+const TRUCK_WHITE = [0.94, 0.95, 0.96];
+const TRUCK_SHADE = [0.76, 0.78, 0.82];
+const GLASS = [0.17, 0.24, 0.34];
+const TIRE = [0.10, 0.10, 0.12];
+const FLAG_BLUE = [0.30, 0.60, 1.0];
 const PETALS = [
     [0.95, 0.55, 0.69], [0.96, 0.84, 0.28], [0.95, 0.95, 0.95],
     [0.71, 0.61, 0.95], [0.91, 0.51, 0.42],
@@ -83,6 +102,70 @@ function layer(painter, params = {}) {
 function paintHeart(cr) {
     for (const [x, y, w] of [[1, 0, 1], [3, 0, 1], [0, 1, 5], [1, 2, 3], [2, 3, 1]])
         rect(cr, x, y, w, 1, HEART);
+}
+
+// The mail truck, facing right: a white boxy van with the blue and red
+// stripe and an envelope on its side. Wheels touch the bottom of the sprite.
+function paintTruck(cr) {
+    rect(cr, 1, 1, 28, 15, TRUCK_WHITE);             // cargo box
+    rect(cr, 29, 5, 10, 11, TRUCK_WHITE);            // cab
+    rect(cr, 39, 10, 4, 6, TRUCK_WHITE);             // hood
+    rect(cr, 1, 1, 28, 1, [1, 1, 1]);
+    rect(cr, 29, 6, 1, 9, TRUCK_SHADE);              // door seam
+    rect(cr, 31, 6, 2, 4, GLASS);                    // side window
+    rect(cr, 34, 6, 5, 4, GLASS);                    // windshield
+    rect(cr, 35, 7, 1, 1, [0.55, 0.68, 0.82]);
+    rect(cr, 40, 7, 1, 2, [0.25, 0.25, 0.28]);       // mirror
+    rect(cr, 1, 11, 42, 2, USPS_BLUE);
+    rect(cr, 1, 13, 42, 1, USPS_RED);
+    rect(cr, 1, 14, 42, 2, TRUCK_SHADE);
+    // Envelope on the side.
+    rect(cr, 9, 3, 11, 7, USPS_BLUE);
+    rect(cr, 10, 4, 9, 5, TRUCK_WHITE);
+    for (let i = 0; i < 5; i++) {
+        rect(cr, 10 + i, 4 + i * 0.8, 1, 1, USPS_BLUE);
+        rect(cr, 18 - i, 4 + i * 0.8, 1, 1, USPS_BLUE);
+    }
+    rect(cr, 42, 11, 1, 1, [1, 0.92, 0.55]);         // headlight
+    rect(cr, 0, 3, 1, 3, [0.90, 0.25, 0.20]);        // tail light
+    rect(cr, 0, 16, 44, 1, [0.25, 0.25, 0.28]);      // bumper line
+    for (const x of [5, 32]) {
+        rect(cr, x, 15, 7, 7, TIRE);
+        rect(cr, x + 1, 14, 5, 1, TIRE);
+        rect(cr, x + 3, 17, 2, 2, [0.62, 0.62, 0.65]);
+    }
+}
+
+// A rural mailbox on a wooden post. Origin: 8 px left of its center, 20 px
+// above the ground.
+function paintMailbox(cr) {
+    const wood = [0.47, 0.32, 0.19], woodDark = [0.36, 0.24, 0.14];
+    rect(cr, 7, 10, 2, 12, wood);
+    rect(cr, 8, 10, 1, 12, woodDark);
+    rect(cr, 5, 10, 6, 1, woodDark);
+    const body = [0.74, 0.76, 0.80];
+    rect(cr, 3, 2, 10, 1, body);
+    rect(cr, 2, 3, 12, 7, body);
+    rect(cr, 3, 3, 9, 1, [0.90, 0.92, 0.95]);       // shine on the rounded top
+    rect(cr, 2, 9, 12, 1, [0.55, 0.57, 0.62]);
+    rect(cr, 13, 3, 1, 6, [0.58, 0.60, 0.65]);       // door
+    rect(cr, 14, 5, 1, 2, [0.45, 0.46, 0.50]);       // handle
+}
+
+// The flag: a little pole with a blue flag and a soft blue glow. The pole
+// pivots at (9, 13); it is drawn standing up and rotated down when folded.
+function paintFlag(cr) {
+    cr.setAntialias(Cairo.Antialias.DEFAULT);
+    const [r, g, b] = FLAG_BLUE;
+    const glow = new Cairo.RadialGradient(11.5, 3.5, 1, 11.5, 3.5, 7.5);
+    glow.addColorStopRGBA(0, r, g, b, 0.55);
+    glow.addColorStopRGBA(1, r, g, b, 0);
+    cr.setSource(glow);
+    cr.paint();
+    cr.setAntialias(Cairo.Antialias.NONE);
+    rect(cr, 8, 1, 1, 13, [0.30, 0.30, 0.34]);
+    rect(cr, 9, 1, 5, 4, FLAG_BLUE);
+    rect(cr, 9, 1, 5, 1, [0.62, 0.82, 1.0]);
 }
 
 const box = (x, y, w, h) => new Clutter.ActorBox({x1: x, y1: y, x2: x + w, y2: y + h});
@@ -166,6 +249,10 @@ class TopBarScene extends St.Widget {
         this._thanksUntil = 0;
         this._music = false;       // something is playing: they sing along
         this._stage = null;        // {x0, x1}: free space left of the clock
+        this._mailX = null;        // the mailbox's center, or null: no room for it
+        this._mailCount = 0;
+        this._flagUp = false;
+        this._courier = null;      // the mailman's current delivery
 
         this._hero = new Character(this, 'hero', ROBOT_ORANGE);
         this._mate = new Character(this, 'mate', LAVENDER);
@@ -181,19 +268,23 @@ class TopBarScene extends St.Widget {
         this._items = layer(cr => this._paintDeskItems(cr));
         this._carrySprite = layer(cr => this._paintCarry(cr), {opacity: 0});
         this._bang = layer(cr => this._paintBang(cr), {opacity: 0});
-        // The current lyric line, karaoke style: a dim copy, and a bright copy
-        // on top that is revealed (clipped) as the line is sung.
-        this._lyricBase = new St.Label({style_class: 'claude-island-lyric', opacity: 0});
-        this._lyricSung = new St.Label({style_class: 'claude-island-lyric sung', opacity: 0});
-        for (const l of [this._lyricBase, this._lyricSung])
-            l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+
+        // Mail: the mailman (a robot in postal blue), his truck, the mailbox
+        // and its flag.
+        this._postman = new Character(this, 'postman', POSTAL_BLUE);
+        this._truck = layer(paintTruck, {opacity: 0});
+        this._truck.set_pivot_point(0.5, 0.5);
+        this._mailbox = layer(paintMailbox, {opacity: 0});
+        this._flag = layer(paintFlag, {opacity: 0});
+        this._flag.set_pivot_point(9 / FLAG, 13 / FLAG);
+        this._flag.rotation_angle_z = 90;
 
         const order = [this._bg, this._mountain, this._marks, this._mate.sprite, this._hero.sprite,
             this._furniture, this._front, this._screen, this._kitchenFx, this._items,
             this._carrySprite, this._bang];
         for (const c of this._chars)
             order.push(c.mound, c.spray, c.heart);
-        order.push(this._lyricBase, this._lyricSung);
+        order.push(this._postman.sprite, this._truck, this._mailbox, this._flag);
         for (const a of order)
             this.add_child(a);
 
@@ -237,8 +328,11 @@ class TopBarScene extends St.Widget {
         this._carrySprite.allocate(box(0, 0, 8, 6));
         if (this._anchor)
             this._anchor.allocate(box(0, 0, 40, h));
-        this._allocateLyrics();
         this._bang.allocate(box(0, 0, 5, 9));
+        this._postman.sprite.allocate(box(0, this._robotTop, ROBOT, ROBOT));
+        this._truck.allocate(box(0, this._groundY - TRUCK_H + 2, TRUCK_W, TRUCK_H));
+        this._mailbox.allocate(box(0, this._groundY - 20, MAILBOX_W, 22));
+        this._flag.allocate(box(0, this._groundY - 25, FLAG, FLAG));
 
         if (w !== this._w || h !== this._h) {
             this._w = w;
@@ -272,10 +366,6 @@ class TopBarScene extends St.Widget {
             if (c.act?.kind === 'stage')
                 c.act = null; // walk to the new spot
         }
-        // Re-place the lyric line directly; asking for a relayout here would
-        // happen in the middle of the top bar's layout pass.
-        if (this._w)
-            this._allocateLyrics();
         this._wake();
     }
 
@@ -287,40 +377,87 @@ class TopBarScene extends St.Widget {
         this._wake();
     }
 
-    /**
-     * Show a lyric line; `progress` (0..1) is how much of it has been sung.
-     * Pass null to hide the lyrics.
-     */
-    setLyric(text, progress = 0) {
-        const on = text !== null && !!this._stage;
-        show(this._lyricBase, on);
-        show(this._lyricSung, on);
-        if (!on)
+    // ---- mail -----------------------------------------------------------------
+
+    /** Where the mailbox stands (its center x), or null to put it away. */
+    setMailbox(x) {
+        x = x === null ? null : Math.round(x);
+        if (x === this._mailX)
             return;
-        text ||= '♪';
-        if (this._lyricBase.text !== text) {
-            this._lyricBase.text = text;
-            this._lyricSung.text = text;
+        this._mailX = x;
+        this._flowerList = null;
+        this._bg.queue_repaint();
+        show(this._mailbox, x !== null);
+        if (x !== null) {
+            setIf(this._mailbox, 'translation_x', x - MAILBOX_W / 2);
+            setIf(this._flag, 'translation_x', x - 4 - 9);
         }
-        const w = this._lyricSung.width;
-        const clipW = Math.round(w * Math.max(0, Math.min(1, progress)));
-        if (clipW !== this._lyricClipW) {
-            this._lyricClipW = clipW;
-            this._lyricSung.set_clip(0, 0, clipW, this._lyricSung.height);
-        }
+        this._updateFlag();
+        if (x === null && this._courier)
+            this._endDelivery();
     }
 
-    _allocateLyrics() {
-        const st = this._stage;
-        const x = st ? st.x0 + 58 : 0;
-        const maxW = st ? Math.max(0, st.x1 - x) : 0;
-        for (const l of [this._lyricBase, this._lyricSung]) {
-            const [, nw] = l.get_preferred_width(-1);
-            const [, nh] = l.get_preferred_height(-1);
-            const y = Math.round((this._groundY - nh) / 2);
-            l.allocate(box(0, y, Math.min(nw, maxW), nh));
-            setIf(l, 'translation_x', x);
-        }
+    /** How much unread mail there is: the flag is up while there is any. */
+    setMailCount(n) {
+        this._mailCount = n;
+        this._updateFlag();
+    }
+
+    _updateFlag() {
+        // While the mailman is on his way, the flag goes up when he posts
+        // the letter, not before.
+        const up = this._mailX !== null && this._mailCount > 0 && !this._courier?.holdFlag;
+        if (up === this._flagUp)
+            return;
+        this._flagUp = up;
+        this._flag.remove_all_transitions();
+        this._flag.ease({
+            opacity: up ? 255 : 0,
+            rotation_angle_z: up ? 0 : 90,
+            duration: up ? 450 : 250,
+            mode: up ? Clutter.AnimationMode.EASE_OUT_BACK : Clutter.AnimationMode.EASE_IN_QUAD,
+        });
+    }
+
+    /** The mailbox's center x in the scene, or null. */
+    get mailboxX() {
+        return this._mailX;
+    }
+
+    get delivering() {
+        return !!this._courier;
+    }
+
+    /**
+     * Send the mailman with a letter ({sender, text, emma}). Returns false if
+     * he can't go now (already out, no mailbox, or animations are off).
+     */
+    deliver(letter) {
+        if (this._courier || this._mailX === null || !this._anim.enable_animations || !this._L)
+            return false;
+        this._courier = {
+            letter,
+            phase: 'arrive',
+            from: this._t,
+            truckX: -TRUCK_W - 6,
+            truckDir: 1,
+            holdFlag: !this._flagUp,
+        };
+        const pm = this._postman;
+        pm.pose = {...blankPose(), hidden: true};
+        pm.letter = true;
+        this._truck.scale_x = 1;
+        this._wake();
+        return true;
+    }
+
+    /** Called when a delivery is over (for the next letter). */
+    _onDeliveryDone() {
+    }
+
+    /** Is scene x on the mailbox? */
+    mailHit(x) {
+        return this._mailX !== null && Math.abs(x - this._mailX) <= 11;
     }
 
     /** x ranges covered by the bar's buttons; no flowers grow behind them. */
@@ -470,15 +607,6 @@ class TopBarScene extends St.Widget {
         const wasLit = this._lit;
 
         let next = this._step(this._L, t, dt);
-        // Lyrics update in the same frames, and wake exactly at the next line.
-        if (this._lyricHook) {
-            try {
-                next = Math.min(next, this._lyricHook());
-            } catch (e) {
-                logError(e, 'Claude Island: lyrics');
-                this._lyricHook = null;
-            }
-        }
 
         for (const c of this._chars) {
             if (c.pose.hidden)
@@ -510,6 +638,7 @@ class TopBarScene extends St.Widget {
                 c.sprite.queue_repaint();
             }
         }
+        next = Math.min(next, this._drawPostman(t));
 
         if (!Number.isFinite(next))
             return;
@@ -544,6 +673,8 @@ class TopBarScene extends St.Widget {
             c.drawnKey = null;
             c.sprite.queue_repaint();
         }
+        if (this._courier)
+            this._endDelivery();
         this._marks.queue_repaint();
         this._repaintRoom();
         this._placeAll();
@@ -588,6 +719,21 @@ class TopBarScene extends St.Widget {
         const cr = c.sprite.get_context();
         const p = c.pose;
         cr.scale(ROBOT / 26, ROBOT / 26);
+        if (c === this._postman) {
+            paintRobot(cr, {
+                t: this._t,
+                mode: p.happy ? 'done' : 'idle',
+                eyeOpen: c.eyesShut ? 0 : 1,
+                look: p.look,
+                armSwing: p.armSwing,
+                glow: false,
+                body: c.body,
+                mailman: true,
+                letter: !!c.letter,
+            });
+            cr.$dispose();
+            return;
+        }
         const sing = this._music;   // keep singing along, even at work
         paintRobot(cr, {
             t: p.still && !sing ? 0 : this._t,
@@ -662,6 +808,22 @@ class TopBarScene extends St.Widget {
             setIf(this._carrySprite, 'translation_x', Math.round(m.x + m.dir * 6 - 4));
             setIf(this._carrySprite, 'translation_y', this._groundY - 10);
         }
+
+        // The mail truck (bumping along while it drives) and the mailman.
+        const k = this._courier;
+        show(this._truck, !!k);
+        if (k) {
+            setIf(this._truck, 'translation_x', Math.round(k.truckX));
+            const driving = k.phase === 'arrive' || (k.phase === 'leave' && k.truckDir < 0);
+            setIf(this._truck, 'translation_y', driving && Math.floor(this._t * 9) % 2 ? -1 : 0);
+        }
+        const pm = this._postman;
+        const hidden = !k || pm.pose.hidden;
+        setIf(pm.sprite, 'opacity', hidden ? 0 : 255);
+        if (!hidden) {
+            setIf(pm.sprite, 'translation_x', Math.round(pm.x - ROBOT / 2));
+            setIf(pm.sprite, 'translation_y', Math.round(pm.pose.hop));
+        }
     }
 
     // ---- behaviour ----------------------------------------------------------
@@ -677,7 +839,8 @@ class TopBarScene extends St.Widget {
         if (stage) {
             // Music on: both head to the stage left of the clock and sing.
             this._endFlower();
-            const spots = {hero: this._stage.x0 + 16, mate: this._stage.x0 + 40};
+            // (right end of the stage: the mailbox is at its left end)
+            const spots = {hero: this._stage.x1 - 46, mate: this._stage.x1 - 22};
             for (const c of this._chars) {
                 if (c.phase === 'meadow' && c.act?.kind !== 'stage') {
                     c.clearActs();
@@ -732,7 +895,131 @@ class TopBarScene extends St.Widget {
         // Singing (notes and mouths) needs a few frames a second.
         if (this._music && this._chars.some(c => !c.pose.hidden))
             next = Math.min(next, TICK_SING);
+        next = Math.min(next, this._stepCourier(t, dt));
         return Math.max(0.015, next);
+    }
+
+    // ---- the mailman --------------------------------------------------------
+
+    // Where the truck parks (its back end).
+    _parkX() {
+        return this._mailX + 22;
+    }
+
+    // Drive in, park, hop out, post the letter in the mailbox, get back in
+    // and drive off.
+    _stepCourier(t, dt) {
+        const k = this._courier;
+        if (!k)
+            return Infinity;
+        const pm = this._postman;
+        const p = blankPose();
+        const park = this._parkX();
+        let next = TICK_MOVE;
+        switch (k.phase) {
+        case 'arrive': {
+            // Slow down smoothly as the truck reaches its spot.
+            const d = park - k.truckX;
+            const v = Math.max(26, Math.min(DRIVE_SPEED, d * 2.6));
+            k.truckX += Math.min(d, v * dt);
+            p.hidden = true;
+            if (park - k.truckX < 0.5) {
+                k.truckX = park;
+                k.phase = 'park';
+                k.from = t;
+            }
+            break;
+        }
+        case 'park':
+            p.hidden = true;
+            if (t - k.from < 0.35) {
+                next = 0.35 - (t - k.from);
+            } else {
+                k.phase = 'toBox';
+                pm.x = park + DOOR;   // behind the truck, at its door
+                pm.dir = 1;
+            }
+            break;
+        case 'toBox':
+            this._gait(pm, p, t, 1.5);
+            if (this._walk(pm, this._mailX + 13, WALK_SPEED, dt)) {
+                k.phase = 'post';
+                k.from = t;
+            }
+            break;
+        case 'post': {
+            // Reach out to the mailbox, pop the letter in: up goes the flag.
+            const q = (t - k.from) / 0.9;
+            pm.dir = -1;
+            p.look = -1.2;
+            p.armSwing = 1.1 * Math.sin(Math.min(1, q) * Math.PI);
+            if (q >= 0.45 && pm.letter) {
+                pm.letter = false;
+                k.holdFlag = false;
+                this._updateFlag();
+            }
+            p.happy = q >= 0.45;
+            if (q >= 1)
+                k.phase = 'back';
+            break;
+        }
+        case 'back':
+            this._gait(pm, p, t, 1.5);
+            p.happy = true;
+            if (this._walk(pm, park + DOOR, WALK_SPEED, dt)) {
+                k.phase = 'leave';
+                k.from = t;
+            }
+            break;
+        case 'leave': {
+            p.hidden = true;
+            const el = t - k.from;
+            if (el < 0.4) {
+                next = 0.4 - el;
+                break;
+            }
+            if (k.truckDir > 0) {
+                k.truckDir = -1;
+                this._truck.scale_x = -1;   // turn around
+            }
+            k.truckX -= Math.min(DRIVE_SPEED * 1.2, 30 + (el - 0.4) * 220) * dt;
+            if (k.truckX < -TRUCK_W - 8) {
+                pm.pose = p;
+                this._endDelivery();
+                return Infinity;
+            }
+            break;
+        }
+        }
+        pm.pose = p;
+        return next;
+    }
+
+    _endDelivery() {
+        this._courier = null;
+        this._truck.opacity = 0;
+        this._truck.scale_x = 1;
+        this._postman.letter = false;
+        this._postman.pose = {...blankPose(), hidden: true};
+        this._postman.sprite.opacity = 0;
+        this._updateFlag();
+        this._onDeliveryDone();
+    }
+
+    // Blink, and redraw the mailman only when he looks different.
+    _drawPostman(t) {
+        const pm = this._postman, p = pm.pose;
+        if (!this._courier || p.hidden)
+            return Infinity;
+        if (t >= pm.nextBlink + 0.14)
+            pm.nextBlink = t + 2.5 + Math.random() * 3.5;
+        pm.eyesShut = t >= pm.nextBlink;
+        const key = `${pm.eyesShut}|${p.look}|${p.happy}|${pm.letter}`;
+        if (p.armSwing !== null || key !== pm.drawnKey) {
+            pm.drawnKey = key;
+            pm.sprite.queue_repaint();
+        }
+        return (pm.eyesShut ? pm.nextBlink + 0.14 : pm.nextBlink) - t;
     }
 
     // Work started: whoever is in the meadow jumps and digs in (she a moment
@@ -1028,6 +1315,8 @@ class TopBarScene extends St.Widget {
                 const x = Math.round((L.min + span * (i + 0.2 + 0.6 * hash(i, 3))) / CELL) * CELL;
                 if ((this._busy ?? []).some(([a, z]) => x > a - 6 && x < z + 6))
                     continue; // nothing grows right behind the bar's text and icons
+                if (this._mailX !== null && Math.abs(x - this._mailX) < 14)
+                    continue; // or under the mailbox
                 this._flowerList.push({
                     x,
                     stem: 2 + Math.floor(hash(i, 5) * 3),
