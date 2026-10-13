@@ -14,9 +14,8 @@ import {MediaWatcher} from './media.js';
 export default class ClaudeIslandExtension extends Extension {
     enable() {
         this._island = new ClaudeIsland();
-        // First slot of the center box: just left of the clock. Dynamic Music
-        // Pill keeps itself at the end of that box, so the two never compete.
-        Main.panel.addToStatusArea(this.uuid, this._island, 0, 'center');
+        // The whole top bar becomes the meadow, behind all of its buttons.
+        this._island.attach(Main.panel);
         this._island.playEntrance();
 
         this._status = new StatusWatcher((state, prev) => this._island.setStatus(state, prev));
@@ -27,6 +26,8 @@ export default class ClaudeIslandExtension extends Extension {
             this._island.setTrack(track);
             this._panel?.setTrack(track);
         });
+        this._island.setMedia(this._media);
+        this._island.setTrack(this._media.track);
         this._panel = new IslandPanel(this._island, this._settings, this._runner, this._media);
         this._panel.setTrack(this._media.track);
         this._island.connect('activate', () => this._panel.toggle());

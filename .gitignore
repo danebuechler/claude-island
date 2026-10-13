@@ -1,13 +1,20 @@
+# Test-shell runtime data and screenshots stay local.
 dev/harness/*
 !dev/harness/*.sh
 !dev/harness/fakeplayer.js
+!dev/harness/fakespotify.js
+!dev/harness/maxwin.js
+# Generated / personal files.
+schemas/gschemas.compiled
+review/
 *.log
+*.png
+*.zip
+*.keyfile
 *.db
 *.db-wal
 *.db-shm
 *.gvdb
-*.keyfile
-*.png
 .credentials.json
 .env
 .env.*

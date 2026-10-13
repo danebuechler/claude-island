@@ -14,9 +14,17 @@
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import Soup from 'gi://Soup';
 
 const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.';
 const MPRIS_PATH = '/org/mpris/MediaPlayer2';
+
+// Cover art is fetched only from Spotify's own image servers; covers from any
+// other address are ignored (an app must not make the shell fetch arbitrary
+// URLs). Downloads are cached in ~/.cache/claude-island/art.
+const SPOTIFY_ART = /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com)\/[^\s]*$/i;
+const ART_DIR = GLib.build_filenamev([GLib.get_user_cache_dir(), 'claude-island', 'art']);
+const ART_MAX_BYTES = 3 * 1024 * 1024;
 
 const MPRIS_IFACE = `
 <node>
@@ -31,6 +39,9 @@ const MPRIS_IFACE = `
     <method name="PlayPause"/>
     <method name="Next"/>
     <method name="Previous"/>
+    <signal name="Seeked">
+      <arg type="x" name="Position"/>
+    </signal>
   </interface>
 </node>`;
 
@@ -50,6 +61,9 @@ export class MediaWatcher {
         this._lastActionTime = 0;
         this._lastWinner = null;
         this._track = null;
+        this._pos = {value: 0, at: 0, playing: false}; // seconds, monotonic µs
+        this._artSession = new Soup.Session({timeout: 20});
+        this._artPending = new Set();
 
         this._ownerId = this._bus.signal_subscribe(
             'org.freedesktop.DBus', 'org.freedesktop.DBus', 'NameOwnerChanged',
@@ -105,6 +119,10 @@ export class MediaWatcher {
                     proxy._lastPlayingTime = Date.now();
                 this._update();
             });
+            proxy._seekId = proxy.connectSignal('Seeked', (_p, _sender, [usec]) => {
+                if (name === this._lastWinner)
+                    this._setPosition(usec);
+            });
             this._proxies.set(name, proxy);
             this._update();
         }, this._cancellable, Gio.DBusProxyFlags.NONE);
@@ -114,6 +132,8 @@ export class MediaWatcher {
         const proxy = this._proxies.get(name);
         if (proxy?._propsId)
             proxy.disconnect(proxy._propsId);
+        if (proxy?._seekId)
+            proxy.disconnectSignal(proxy._seekId);
         this._proxies.delete(name);
     }
 
@@ -152,12 +172,16 @@ export class MediaWatcher {
             let artist = meta['xesam:artist'] ?? '';
             if (Array.isArray(artist))
                 artist = artist.join(', ');
+            const artUrl = meta['mpris:artUrl'] ?? '';
             track = {
                 busName: p._busName,
                 app: p._busName.slice(MPRIS_PREFIX.length).split('.')[0],
                 title: meta['xesam:title'] ?? '',
                 artist,
-                artUrl: meta['mpris:artUrl'] ?? '',
+                album: meta['xesam:album'] ?? '',
+                length: Number(meta['mpris:length'] ?? 0) / 1e6, // seconds
+                artUrl,
+                art: this._localArt(artUrl), // a file:// cover, or ''
                 playing: prop(p, 'PlaybackStatus') === 'Playing',
                 canPrev: prop(p, 'CanGoPrevious') ?? true,
                 canNext: prop(p, 'CanGoNext') ?? true,
@@ -168,9 +192,86 @@ export class MediaWatcher {
         const key = JSON.stringify(track);
         if (key === this._lastKey)
             return;
+        const songChanged = track?.title !== this._track?.title || track?.busName !== this._track?.busName;
         this._lastKey = key;
         this._track = track;
+        // Any change (new song, play/pause) re-reads the exact position.
+        if (track)
+            this.syncPosition();
+        if (songChanged && track)
+            this._pos = {value: 0, at: GLib.get_monotonic_time(), playing: track.playing};
         this._onChange?.(track);
+    }
+
+    // ---- playback position (for synced lyrics) -----------------------------
+
+    /** Current position in seconds, extrapolated between reads. */
+    getPosition() {
+        const p = this._pos;
+        return p.playing ? p.value + (GLib.get_monotonic_time() - p.at) / 1e6 : p.value;
+    }
+
+    _setPosition(usec) {
+        this._pos = {
+            value: Number(usec) / 1e6,
+            at: GLib.get_monotonic_time(),
+            playing: !!this._track?.playing,
+        };
+    }
+
+    /** Ask the player for its exact position (cheap; done every few seconds). */
+    syncPosition() {
+        const name = this._lastWinner;
+        if (!name)
+            return;
+        this._bus.call(name, MPRIS_PATH, 'org.freedesktop.DBus.Properties', 'Get',
+            new GLib.Variant('(ss)', ['org.mpris.MediaPlayer2.Player', 'Position']),
+            null, Gio.DBusCallFlags.NONE, 2000, this._cancellable, (conn, res) => {
+                try {
+                    const [v] = conn.call_finish(res).deepUnpack();
+                    if (name === this._lastWinner)
+                        this._setPosition(v.deepUnpack());
+                } catch (e) {
+                    // player gone, or no Position support
+                }
+            });
+    }
+
+    // ---- Spotify cover art ---------------------------------------------------
+
+    _localArt(url) {
+        if (/^file:\/\//i.test(url))
+            return url;
+        if (!SPOTIFY_ART.test(url))
+            return '';
+        const path = GLib.build_filenamev([ART_DIR,
+            `${GLib.compute_checksum_for_string(GLib.ChecksumType.SHA1, url, -1)}.img`]);
+        if (GLib.file_test(path, GLib.FileTest.EXISTS))
+            return Gio.File.new_for_path(path).get_uri();
+        this._downloadArt(url, path);
+        return '';
+    }
+
+    _downloadArt(url, path) {
+        if (this._artPending.has(url))
+            return;
+        this._artPending.add(url);
+        const msg = Soup.Message.new('GET', url);
+        this._artSession.send_and_read_async(msg, GLib.PRIORITY_LOW, this._cancellable, (s, res) => {
+            this._artPending.delete(url);
+            try {
+                const bytes = s.send_and_read_finish(res);
+                const type = msg.response_headers.get_content_type()[0] ?? '';
+                if (msg.status_code !== 200 || !type.startsWith('image/') || bytes.get_size() > ART_MAX_BYTES)
+                    return;
+                GLib.mkdir_with_parents(ART_DIR, 0o700);
+                GLib.file_set_contents(path, bytes.get_data());
+                this._lastKey = null;  // the track now has a cover: tell the UI
+                this._update();
+            } catch (e) {
+                // no cover this time
+            }
+        });
     }
 
     _active() {
@@ -192,6 +293,7 @@ export class MediaWatcher {
 
     destroy() {
         this._cancellable.cancel();
+        this._artSession.abort();
         if (this._ownerId)
             this._bus.signal_unsubscribe(this._ownerId);
         this._ownerId = 0;

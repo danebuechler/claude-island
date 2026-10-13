@@ -19,6 +19,7 @@ stale_min=30   # ignore "working"/"waiting" sessions silent for this long (crash
 
 input=$(cat 2>/dev/null)
 sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9_.-]*\)".*/\1/p' | head -n1)
+case "$sid" in .*) sid="" ;; esac   # never "." or ".." or a hidden name
 mkdir -p "$dir" 2>/dev/null || exit 0
 
 case "$state" in

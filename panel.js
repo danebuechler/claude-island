@@ -12,11 +12,11 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {ClaudeRobot} from './robot.js';
+import {MeadowBanner, GrassStrip} from './banner.js';
 import {UsageWatcher, formatResetIn} from './usage.js';
 
 const CARD_WIDTH = 420;
-const CONTENT_WIDTH = CARD_WIDTH - 2 * 16 - 2; // card padding + border
+const CONTENT_WIDTH = CARD_WIDTH - 2 * 2; // the card's 2px border; rows pad themselves
 const MORPH_MS = 300;
 const MARGIN = 8;
 const GAP_BELOW_BAR = 6; // the open card sits this far below the top bar
@@ -43,7 +43,22 @@ function markdownToPango(text) {
     }).filter(l => l !== null).join('\n');
 }
 
-// Plain-English title and the detail worth showing for an approval request.
+// Plain-English title and the text to review for an approval request.
+// Approving something you can't see is unsafe, so the detail is never cut
+// silently: it is shown in full, with any content being written listed too,
+// and when it is too long to read sensibly the card offers Deny only.
+const MAX_REVIEW_CHARS = 1500;
+const MAX_REVIEW_LINES = 30;
+
+// Make whitespace tricks visible: a run of blank lines could otherwise push
+// the dangerous part of a command out of view.
+function revealBlankRuns(text) {
+    return text.replace(/\r/g, '').replace(/\n(?:[ \t]*\n){2,}/g, m => {
+        const n = (m.match(/\n/g) || []).length - 1;
+        return `\n⋮ ${n} blank lines ⋮\n`;
+    });
+}
+
 function describeRequest({tool, input}) {
     const titles = {
         Bash: 'Claude wants to run a command',
@@ -55,12 +70,25 @@ function describeRequest({tool, input}) {
         WebFetch: 'Claude wants to open a web page',
         WebSearch: 'Claude wants to search the web',
     };
-    const detail = input.command ?? input.file_path ?? input.notebook_path ??
+    const main = input.command ?? input.file_path ?? input.notebook_path ??
         input.url ?? input.query ?? JSON.stringify(input);
-    const text = String(detail);
+    let text = String(main);
+    // For file changes, show what is being written, not just where.
+    for (const [key, label] of [['content', 'content'], ['new_string', 'replace with'],
+        ['new_source', 'new source']]) {
+        if (typeof input[key] === 'string')
+            text += `\n\n${label}:\n${input[key]}`;
+    }
+    if (Array.isArray(input.edits))
+        text += `\n\n${input.edits.length} edit(s):\n${JSON.stringify(input.edits, null, 1)}`;
+    text = revealBlankRuns(text);
+    const tooLong = text.length > MAX_REVIEW_CHARS || text.split('\n').length > MAX_REVIEW_LINES;
     return {
         title: titles[tool] ?? `Claude wants to use ${tool}`,
-        detail: text.length > 280 ? `${text.slice(0, 280)}…` : text,
+        detail: tooLong
+            ? `${text.split('\n').slice(0, MAX_REVIEW_LINES).join('\n').slice(0, MAX_REVIEW_CHARS)}\n\n… more not shown. Too long to review here, so Allow is off.`
+            : text,
+        tooLong,
     };
 }
 
@@ -128,12 +156,20 @@ export const IslandPanel = GObject.registerClass({
     }
 
     _buildContent() {
+        // Pixel-art banner: night sky, grass and both robots. The title and
+        // usage chips sit on top of it.
+        this._banner = new MeadowBanner();
+        this._content.add_child(this._banner);
+        this._body = new St.BoxLayout({
+            style_class: 'claude-island-body',
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+        });
+        this._content.add_child(this._body);
+
         this._buildMedia();
 
-        // Header: robot, title, status.
-        const header = new St.BoxLayout({style_class: 'claude-island-header'});
-        this._robot = new ClaudeRobot(30);
-        header.add_child(this._robot);
+        const header = this._banner.row;
         header.add_child(new St.Label({
             text: 'Claude',
             style_class: 'claude-island-title',
@@ -157,7 +193,6 @@ export const IslandPanel = GObject.registerClass({
             y_align: Clutter.ActorAlign.CENTER,
         });
         header.add_child(this._statusLabel);
-        this._content.add_child(header);
 
         // Question box + send/stop button.
         const askRow = new St.BoxLayout({style_class: 'claude-island-ask-row'});
@@ -183,14 +218,14 @@ export const IslandPanel = GObject.registerClass({
                 this._submit();
         });
         askRow.add_child(this._sendButton);
-        this._content.add_child(askRow);
+        this._body.add_child(askRow);
 
         // Model + effort selectors.
         const optRow = new St.BoxLayout({style_class: 'claude-island-opt-row'});
         this._modelButtons = this._segmented(optRow, 'model', MODELS);
         optRow.add_child(new St.Widget({x_expand: true}));
         this._effortButtons = this._segmented(optRow, 'effort', EFFORTS);
-        this._content.add_child(optRow);
+        this._body.add_child(optRow);
 
         this._buildApproval();
 
@@ -212,7 +247,7 @@ export const IslandPanel = GObject.registerClass({
             this._settings.set_boolean('continue-conversation',
                 !this._settings.get_boolean('continue-conversation'));
         });
-        this._content.add_child(this._continueButton);
+        this._body.add_child(this._continueButton);
 
         // Answer area.
         this._answerBox = new St.BoxLayout({
@@ -257,7 +292,9 @@ export const IslandPanel = GObject.registerClass({
             child: scrollBox,
         });
         this._answerBox.add_child(this._scroll);
-        this._content.add_child(this._answerBox);
+        this._body.add_child(this._answerBox);
+
+        this._content.add_child(new GrassStrip());
     }
 
     // Now playing: art, title/artist, previous / play-pause / next.
@@ -301,7 +338,7 @@ export const IslandPanel = GObject.registerClass({
         this._playButton.add_style_class_name('play');
         this._nextButton = mkButton('media-skip-forward-symbolic', 'Next', () => this._media.next());
 
-        this._content.add_child(this._mediaRow);
+        this._body.add_child(this._mediaRow);
     }
 
     setTrack(track) {
@@ -312,8 +349,12 @@ export const IslandPanel = GObject.registerClass({
         }
         this._trackTitle.text = track.title || track.app;
         this._trackArtist.text = track.artist || track.app;
-        this._art.gicon = track.artUrl
-            ? new Gio.FileIcon({file: Gio.File.new_for_uri(track.artUrl)})
+        // Only local cover files: the URL comes from whatever app is playing
+        // and must not make the shell fetch from the network.
+        // track.art is a local file: the player's own, or a Spotify cover
+        // downloaded by media.js. Remote addresses are never loaded here.
+        this._art.gicon = /^file:\/\//i.test(track.art)
+            ? new Gio.FileIcon({file: Gio.File.new_for_uri(track.art)})
             : null;
         this._playButton.child.icon_name = track.playing
             ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
@@ -450,7 +491,7 @@ export const IslandPanel = GObject.registerClass({
         buttons.add_child(this._allowButton);
         this._approval.add_child(buttons);
 
-        this._content.add_child(this._approval);
+        this._body.add_child(this._approval);
     }
 
     _showApproval(requests) {
@@ -469,11 +510,12 @@ export const IslandPanel = GObject.registerClass({
             return;
         }
 
-        const {title, detail} = describeRequest(req);
+        const {title, detail, tooLong} = describeRequest(req);
         this._approvalTitle.text = title;
         this._approvalDetail.text = detail;
+        this._allowButton.visible = !tooLong;
         this._approvalCount.text = requests.length > 1 ? `+${requests.length - 1} more` : '';
-        this._robot.setMode('waiting');
+        this._banner.setMode('waiting');
         this._statusLabel.text = 'needs your OK';
 
         if (!this._approval.visible) {
@@ -495,7 +537,7 @@ export const IslandPanel = GObject.registerClass({
     }
 
     _segmented(parent, key, options) {
-        const box = new St.BoxLayout({style_class: 'claude-island-seg'});
+        const box = new St.BoxLayout({style_class: `claude-island-seg ${key}`});
         const buttons = new Map();
         for (const [value, label] of options) {
             const b = new St.Button({
@@ -561,6 +603,16 @@ export const IslandPanel = GObject.registerClass({
             this._answerLabel.add_style_class_name('error');
             this._answerLabel.text = text;
         } else {
+            // Both robots are pleased for a moment.
+            this._banner.setMode('done');
+            if (this._happyId)
+                GLib.source_remove(this._happyId);
+            this._happyId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+                this._happyId = 0;
+                if (this._content && !this._runner.running && !this._approval.visible)
+                    this._banner.setMode('idle');
+                return GLib.SOURCE_REMOVE;
+            });
             this._answerText = text || '(empty reply)';
             this._answerLabel.clutter_text.set_markup(markdownToPango(this._answerText));
             this._copyButton.label = 'Copy';
@@ -571,7 +623,7 @@ export const IslandPanel = GObject.registerClass({
     }
 
     _setBusy(busy) {
-        this._robot.setMode(busy ? 'working' : 'idle');
+        this._banner.setMode(busy ? 'working' : 'idle');
         this._statusLabel.text = busy ? 'thinking…' : '';
         this._sendIcon.icon_name = busy ? 'media-playback-stop-symbolic' : 'go-up-symbolic';
         this._sendButton.accessible_name = busy ? 'Stop' : 'Send';
@@ -627,6 +679,7 @@ export const IslandPanel = GObject.registerClass({
         const to = this._targetRect();
         this._card.set_position(from.x, from.y);
         this._card.set_size(from.width, from.height);
+        this._card.opacity = 255;
         this._content.opacity = 0;
         this._island.pill.opacity = 0;
 
@@ -645,6 +698,7 @@ export const IslandPanel = GObject.registerClass({
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
 
+        this._banner.wave();
         this._grab = Main.pushModal(this, {actionMode: Shell.ActionMode.POPUP});
         // Usage: fetched when the panel opens (at most once a minute) and
         // every 5 minutes while it stays open. Nothing is polled when closed.
@@ -678,11 +732,14 @@ export const IslandPanel = GObject.registerClass({
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
         this._card.remove_all_transitions();
+        // Fade out while shrinking, so the card's soft shadow ends fully
+        // transparent rather than as a small dark blot.
         this._card.ease({
             x: to.x,
             y: to.y,
             width: to.width,
             height: to.height,
+            opacity: 0,
             duration: 240,
             mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
             onStopped: () => {
@@ -736,6 +793,9 @@ export const IslandPanel = GObject.registerClass({
     }
 
     destroy() {
+        if (this._happyId)
+            GLib.source_remove(this._happyId);
+        this._happyId = 0;
         this._runner.onPermissions = null;
         this._usage?.destroy();
         this._usage = null;

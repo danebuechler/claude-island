@@ -2,15 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # PermissionRequest hook for questions asked from the Claude Island panel.
 #
-# The panel passes this hook to its own `claude -p` runs with --settings and
-# sets CLAUDE_ISLAND_PERMISSION_DIR. Any other Claude session doesn't have
-# that variable, so this exits silently and the normal permission flow runs.
+# The panel passes this hook to its own `claude -p` runs with --settings,
+# giving the requests folder as the first argument. Any other Claude session
+# doesn't have the hook, and without a valid folder this exits silently so
+# the normal permission flow runs.
 #
 # Flow: write the request (Claude's hook JSON) to <dir>/<id>.json, wait for
 # the panel to write "allow" or "deny" to <dir>/<id>.answer, reply to Claude.
 
-dir="${CLAUDE_ISLAND_PERMISSION_DIR:-}"
-[ -n "$dir" ] && [ -d "$dir" ] || exit 0
+dir="${1:-}"
+[ -n "$dir" ] && [ -d "$dir" ] && [ -O "$dir" ] || exit 0
 
 wait_s=300
 id="$(date +%s%N)-$$"

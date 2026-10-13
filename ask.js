@@ -54,13 +54,15 @@ export class ClaudeRunner {
         this._startPermissions();
 
         // The approval hook is added for this run only, on top of the user's
-        // own settings; terminal sessions never see it.
+        // own settings; terminal sessions never see it. The folder is given
+        // on the hook's command line rather than in the environment, so the
+        // tools Claude runs don't inherit it.
         const hookSettings = {
             hooks: {
                 PermissionRequest: [{
                     hooks: [{
                         type: 'command',
-                        command: `bash ${GLib.shell_quote(this._hookPath)}`,
+                        command: `bash ${GLib.shell_quote(this._hookPath)} ${GLib.shell_quote(PERMISSION_DIR)}`,
                         timeout: 330,
                     }],
                 }],
@@ -68,6 +70,12 @@ export class ClaudeRunner {
         };
         const argv = [findClaude(), '-p', '--model', opts.model, '--effort', opts.effort,
             '--settings', JSON.stringify(hookSettings)];
+        // If GNOME Shell goes away mid-question (crash, logout), end claude
+        // too instead of leaving it running on its own. setpriv (util-linux)
+        // replaces itself with claude, so Stop still signals claude directly.
+        const setpriv = GLib.find_program_in_path('setpriv');
+        if (setpriv)
+            argv.unshift(setpriv, '--pdeathsig', 'TERM', '--');
         if (opts.continue)
             argv.push('--continue');
         argv.push('--', question);
@@ -78,7 +86,6 @@ export class ClaudeRunner {
                 Gio.SubprocessFlags.STDERR_PIPE,
         });
         launcher.set_cwd(WORK_DIR);
-        launcher.setenv('CLAUDE_ISLAND_PERMISSION_DIR', PERMISSION_DIR, true);
 
         return new Promise((resolve, reject) => {
             let proc;
