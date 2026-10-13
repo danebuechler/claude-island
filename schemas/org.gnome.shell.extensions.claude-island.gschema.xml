@@ -23,5 +23,9 @@
       <default>false</default>
       <summary>Pass --continue so follow-up questions keep context</summary>
     </key>
+    <key name="shelf-files" type="as">
+      <default>[]</default>
+      <summary>Files held on the shelf (paths; the files stay where they are)</summary>
+    </key>
   </schema>
 </schemalist>

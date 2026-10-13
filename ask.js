@@ -37,7 +37,9 @@ export class ClaudeRunner {
 
     /**
      * @param {string} question
-     * @param {{model: string, effort: string, continue: boolean}} opts
+     * @param {{model: string, effort: string, continue: boolean, files?: string[]}} opts
+     *   files: attached files; Claude may read them (their folders are added
+     *   with --add-dir) and is told where they are
      * @returns {Promise<string>} Claude's reply
      */
     ask(question, opts) {
@@ -71,6 +73,11 @@ export class ClaudeRunner {
             argv.unshift(setpriv, '--pdeathsig', 'TERM', '--');
         if (opts.continue)
             argv.push('--continue');
+        const files = (opts.files ?? []).filter(f => GLib.path_is_absolute(f));
+        for (const dir of new Set(files.map(f => GLib.path_get_dirname(f))))
+            argv.push('--add-dir', dir);
+        if (files.length)
+            question = `Attached files:\n${files.map(f => `- ${f}`).join('\n')}\n\n${question}`;
         argv.push('--', question);
 
         const launcher = new Gio.SubprocessLauncher({

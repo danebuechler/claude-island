@@ -17,6 +17,7 @@ import {UsageWatcher, formatResetIn} from './usage.js';
 import {describeSuggestion} from './approvals.js';
 import {QuestionCard} from './question.js';
 import {SessionView} from './sessions.js';
+import {ShelfView} from './shelf.js';
 
 const CARD_WIDTH = 420;
 const CONTENT_WIDTH = CARD_WIDTH - 2 * 2; // the card's 2px border; rows pad themselves
@@ -98,7 +99,7 @@ function describeRequest({tool, input}) {
 export const IslandPanel = GObject.registerClass({
     Signals: {'open-changed': {param_types: [GObject.TYPE_BOOLEAN]}},
 }, class IslandPanel extends St.Widget {
-    _init(island, settings, runner, media, approvals) {
+    _init(island, settings, runner, media, approvals, shelf) {
         // Full-screen, invisible overlay: catches clicks outside the card.
         super._init({
             reactive: true,
@@ -115,6 +116,8 @@ export const IslandPanel = GObject.registerClass({
         this._runner = runner;
         this._media = media;
         this._approvals = approvals;
+        this._shelf = shelf;
+        this._attachments = [];
         this._isOpen = false;
         this._grab = null;
 
@@ -225,6 +228,13 @@ export const IslandPanel = GObject.registerClass({
         askRow.add_child(this._sendButton);
         this._body.add_child(askRow);
 
+        // Files attached to the next question (from the shelf or a drop).
+        this._attachRow = new St.BoxLayout({
+            style_class: 'claude-island-attach-row',
+            visible: false,
+        });
+        this._body.add_child(this._attachRow);
+
         // Model + effort selectors.
         const optRow = new St.BoxLayout({style_class: 'claude-island-opt-row'});
         this._modelButtons = this._segmented(optRow, 'model', MODELS);
@@ -304,10 +314,138 @@ export const IslandPanel = GObject.registerClass({
         this._sessions.connect('resized', () => this._resizeCard());
         this._body.add_child(this._sessions);
 
+        this._buildTray();
+
         this._content.add_child(new GrassStrip());
     }
 
     // Now playing: art, title/artist, previous / play-pause / next.
+    // The tray: tabs that open the shelf (held files) and more below them.
+    // Closed by default so it takes one row.
+    _buildTray() {
+        this._tray = new St.BoxLayout({
+            style_class: 'claude-island-tray',
+            orientation: Clutter.Orientation.VERTICAL,
+        });
+        const tabs = new St.BoxLayout({style_class: 'claude-island-tray-tabs'});
+        this._tray.add_child(tabs);
+        this._trayBody = new St.Bin({style_class: 'claude-island-tray-body', x_expand: true, visible: false});
+        this._tray.add_child(this._trayBody);
+        this._trayTabs = [];
+        this._openTab = null;
+
+        this._shelfView = new ShelfView(this._shelf);
+        this._shelfView.connect('resized', () => this._resizeCard());
+        this._shelfView.connect('attach', (_v, path) => {
+            this.attach([path]);
+            this._entry.grab_key_focus();
+        });
+        this._addTab(tabs, 'shelf', 'Shelf', 'folder-download-symbolic', this._shelfView,
+            () => this._shelf.files.length);
+        this._body.add_child(this._tray);
+    }
+
+    _addTab(tabs, id, title, icon, view, count) {
+        const label = new St.Label({y_align: Clutter.ActorAlign.CENTER});
+        const box = new St.BoxLayout({style_class: 'claude-island-tray-tab-box'});
+        box.add_child(new St.Icon({icon_name: icon, icon_size: 14}));
+        box.add_child(label);
+        const button = new St.Button({
+            style_class: 'claude-island-tray-tab',
+            child: box,
+            can_focus: true,
+            toggle_mode: true,
+        });
+        const tab = {id, title, view, count, label, button};
+        button.connect('clicked', () => this._showTab(this._openTab === tab ? null : tab));
+        tabs.add_child(button);
+        this._trayTabs.push(tab);
+        this._syncTabs();
+    }
+
+    _showTab(tab) {
+        this._openTab = tab;
+        this._trayBody.child = null;
+        if (tab)
+            this._trayBody.child = tab.view;
+        this._trayBody.visible = !!tab;
+        this._syncTabs();
+        this._resizeCard();
+    }
+
+    /** Refresh the tray's counts (and the open list). */
+    _syncTabs() {
+        for (const t of this._trayTabs) {
+            const n = t.count();
+            t.label.text = n ? `${t.title} · ${n}` : t.title;
+            t.button.checked = this._openTab === t;
+        }
+    }
+
+    /** The shelf changed. */
+    refreshShelf() {
+        this._shelfView?.refresh();
+        this._attachments = this._attachments.filter(f => this._shelf.files.includes(f));
+        this._syncAttachments();
+        this._syncTabs();
+    }
+
+    /** Attach files to the next question. */
+    attach(paths) {
+        for (const p of paths) {
+            if (!this._attachments.includes(p))
+                this._attachments.push(p);
+        }
+        this._syncAttachments();
+    }
+
+    /** Open the dropdown ready to ask about the attached files. */
+    openToAsk() {
+        // Grow out of the middle of the bar, where the drop zone was (the
+        // same anchor a click on the bar would move).
+        const pill = this._island.pill;
+        const [ix] = this._island.get_transformed_position();
+        const m = Main.layoutManager.primaryMonitor;
+        if (!this._isOpen)
+            pill.translation_x = Math.round(m.x + m.width / 2 - ix - 20);
+        this.open();
+        this._entry.grab_key_focus();
+    }
+
+    _syncAttachments() {
+        this._attachRow.destroy_all_children();
+        const shown = this._attachments.slice(0, 3);
+        for (const path of shown) {
+            const chip = new St.Button({
+                style_class: 'claude-island-attach-chip',
+                can_focus: true,
+                accessible_name: `Remove ${GLib.path_get_basename(path)} from the question`,
+            });
+            const box = new St.BoxLayout();
+            box.add_child(new St.Icon({icon_name: 'mail-attachment-symbolic', icon_size: 12}));
+            const name = new St.Label({text: GLib.path_get_basename(path), y_align: Clutter.ActorAlign.CENTER});
+            name.clutter_text.ellipsize = Pango.EllipsizeMode.MIDDLE;
+            box.add_child(name);
+            box.add_child(new St.Icon({icon_name: 'window-close-symbolic', icon_size: 10}));
+            chip.child = box;
+            chip.connect('clicked', () => {
+                this._attachments = this._attachments.filter(f => f !== path);
+                this._syncAttachments();
+            });
+            this._attachRow.add_child(chip);
+        }
+        if (this._attachments.length > shown.length) {
+            this._attachRow.add_child(new St.Label({
+                text: `+${this._attachments.length - shown.length} more`,
+                style_class: 'claude-island-attach-more',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+        this._attachRow.visible = this._attachments.length > 0;
+        this._entry.hint_text = this._attachments.length ? 'Ask about the attached files…' : 'Ask Claude…';
+        this._resizeCard();
+    }
+
     _buildMedia() {
         this._mediaRow = new St.BoxLayout({style_class: 'claude-island-media', visible: false});
         this._art = new St.Icon({
@@ -647,8 +785,11 @@ export const IslandPanel = GObject.registerClass({
             model: this._settings.get_string('model'),
             effort: this._settings.get_string('effort'),
             continue: this._settings.get_boolean('continue-conversation'),
+            files: [...this._attachments],
         };
         this._entry.text = '';
+        this._attachments = [];
+        this._syncAttachments();
         this._setBusy(true);
         this._questionLabel.text = question;
         this._answerText = null;
@@ -872,6 +1013,10 @@ export const IslandPanel = GObject.registerClass({
         this._happyId = 0;
         this._unwatchApprovals?.();
         this._unwatchApprovals = null;
+        // Tray lists that aren't showing aren't in the card; destroy them too.
+        for (const t of this._trayTabs ?? [])
+            t.view.destroy();
+        this._trayTabs = [];
         this._usage?.destroy();
         this._usage = null;
         if (this._usageTimerId)

@@ -446,6 +446,92 @@
     background-color: rgba(0, 0, 0, 0.4);
 }
 
+/* ---- Attachments, tray (shelf and clipboard) ---------------------------- */
+.claude-island-attach-chip {
+    border-radius: 11px;
+    padding: 3px 9px;
+    font-size: 8.5pt;
+    color: #ffffff;
+    background-color: rgba(217, 119, 87, 0.25);
+    border: 1px solid rgba(217, 119, 87, 0.6);
+}
+.claude-island-attach-chip:hover { background-color: rgba(217, 119, 87, 0.4); }
+.claude-island-attach-chip StBoxLayout { spacing: 5px; }
+.claude-island-attach-chip StLabel { max-width: 110px; }
+.claude-island-attach-row { spacing: 6px; }
+.claude-island-attach-more { font-size: 8.5pt; color: rgba(255, 255, 255, 0.6); }
+
+.claude-island-tray { spacing: 6px; }
+.claude-island-tray-tabs { spacing: 6px; }
+
+.claude-island-tray-tab {
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.75);
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.claude-island-tray-tab:hover { background-color: rgba(255, 255, 255, 0.10); }
+.claude-island-tray-tab:checked {
+    color: #ffffff;
+    background-color: rgba(110, 160, 255, 0.22);
+    border-color: rgba(110, 160, 255, 0.6);
+}
+.claude-island-tray-tab-box { spacing: 6px; }
+
+.claude-island-tray-body {
+    padding: 8px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.claude-island-shelf,
+.claude-island-clips { spacing: 6px; }
+.claude-island-tray-scroll { max-height: 220px; }
+.claude-island-shelf-list,
+.claude-island-clips-list { spacing: 4px; padding-right: 6px; }
+
+.claude-island-tray-empty {
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.5);
+    padding: 4px 2px;
+}
+
+.claude-island-tray-foot { spacing: 6px; }
+.claude-island-tray-button {
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 8.5pt;
+    color: rgba(255, 255, 255, 0.8);
+    background-color: rgba(255, 255, 255, 0.07);
+}
+.claude-island-tray-button:hover { background-color: rgba(255, 255, 255, 0.14); }
+
+.claude-island-tray-icon {
+    border-radius: 6px;
+    padding: 5px;
+    color: rgba(255, 255, 255, 0.75);
+}
+.claude-island-tray-icon:hover { background-color: rgba(255, 255, 255, 0.12); color: #ffffff; }
+.claude-island-tray-icon:focus,
+.claude-island-tray-button:focus,
+.claude-island-tray-tab:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
+
+.claude-island-shelf-row { spacing: 2px; }
+.claude-island-shelf-open {
+    border-radius: 6px;
+    padding: 4px 6px;
+    color: #ffffff;
+}
+.claude-island-shelf-open:hover { background-color: rgba(255, 255, 255, 0.08); }
+.claude-island-shelf-open StBoxLayout { spacing: 8px; }
+.claude-island-shelf-name { font-size: 9pt; font-weight: 600; }
+.claude-island-shelf-dir { font-size: 7.5pt; color: rgba(255, 255, 255, 0.5); }
+.claude-island-shelf-row.gone .claude-island-shelf-name { color: rgba(255, 255, 255, 0.4); }
+
 /* ---- Claude's questions (AskUserQuestion) --------------------------------
  * Like the approval card, in the lavender of the answer bubble. */
 .claude-island-question {

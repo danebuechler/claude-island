@@ -14,6 +14,7 @@ import {ApprovalBroker} from './approvals.js';
 import {MediaWatcher} from './media.js';
 import {MailWatcher} from './mail.js';
 import {MailboxCard} from './mailbox.js';
+import {Shelf, DropZone} from './shelf.js';
 
 export default class ClaudeIslandExtension extends Extension {
     enable() {
@@ -33,7 +34,18 @@ export default class ClaudeIslandExtension extends Extension {
             this._panel?.setTrack(track);
         });
         this._island.setTrack(this._media.track);
-        this._panel = new IslandPanel(this._island, this._settings, this._runner, this._media, this._approvals);
+        // Held files, and the drop zone that appears while you drag files.
+        this._shelf = new Shelf(this._settings, () => this._panel?.refreshShelf());
+        this._panel = new IslandPanel(this._island, this._settings, this._runner, this._media,
+            this._approvals, this._shelf);
+        this._dropZone = new DropZone(GLib.build_filenamev([this.path, 'drop-helper.js']), (paths, target) => {
+            this._shelf.add(paths);
+            if (target === 'ask') {
+                this._mailbox?.close();
+                this._panel.attach(paths);
+                this._panel.openToAsk();
+            }
+        });
         this._panel.setTrack(this._media.track);
         this._island.connect('activate', () => this._panel.toggle());
 
@@ -59,8 +71,12 @@ export default class ClaudeIslandExtension extends Extension {
         this._mailbox = null;
         this._mail?.destroy();
         this._mail = null;
+        this._dropZone?.destroy();
+        this._dropZone = null;
         this._panel?.destroy();
         this._panel = null;
+        this._shelf?.destroy();
+        this._shelf = null;
         this._runner?.destroy();
         this._runner = null;
         this._approvals?.destroy();
