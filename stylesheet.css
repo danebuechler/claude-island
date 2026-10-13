@@ -358,6 +358,99 @@
 .claude-island-approval-button.allow:hover { background-color: rgb(232, 138, 106); }
 .claude-island-approval-button:focus { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5); }
 
+/* ---- Claude's questions (AskUserQuestion) --------------------------------
+ * Like the approval card, in the lavender of the answer bubble. */
+.claude-island-question {
+    spacing: 10px;
+    padding: 11px;
+    border-radius: 8px;
+    background-color: rgba(181, 148, 230, 0.08);
+    border: 2px solid rgba(181, 148, 230, 0.5);
+}
+
+.claude-island-question-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 1px;
+    background-color: rgb(181, 148, 230);
+}
+
+.claude-island-question-scroll { max-height: 300px; }
+.claude-island-question-list { spacing: 12px; padding-right: 10px; }
+.claude-island-question-item { spacing: 5px; }
+.claude-island-question-top { spacing: 7px; }
+
+.claude-island-question-chip {
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: rgb(22, 20, 30);
+    background-color: rgb(181, 148, 230);
+    border-radius: 4px;
+    padding: 1px 6px;
+}
+
+.claude-island-question-text {
+    font-size: 9.5pt;
+    font-weight: 600;
+}
+
+.claude-island-question-hint {
+    font-size: 8pt;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.claude-island-question-option {
+    border-radius: 6px;
+    padding: 6px 9px;
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+.claude-island-question-option:hover { background-color: rgba(255, 255, 255, 0.10); }
+.claude-island-question-option:focus { border-color: rgba(181, 148, 230, 0.8); }
+.claude-island-question-option:checked {
+    background-color: rgba(181, 148, 230, 0.22);
+    border-color: rgba(181, 148, 230, 0.75);
+}
+
+.claude-island-question-mark {
+    font-size: 10pt;
+    min-width: 20px;
+    color: rgb(200, 176, 240);
+}
+
+.claude-island-question-label {
+    font-size: 9pt;
+    font-weight: 600;
+}
+
+.claude-island-question-desc {
+    font-size: 8pt;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.claude-island-question-other {
+    font-size: 9pt;
+    border-radius: 6px;
+    padding: 5px 9px;
+    color: #ffffff;
+    background-color: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    caret-color: #ffffff;
+}
+.claude-island-question-other:focus { border-color: rgba(181, 148, 230, 0.8); }
+
+.claude-island-approval-button.question {
+    background-color: rgb(150, 116, 205);
+    border-bottom: 3px solid rgb(100, 74, 150);
+}
+.claude-island-approval-button.question:hover { background-color: rgb(168, 136, 220); }
+.claude-island-approval-button.question:insensitive {
+    background-color: rgba(150, 116, 205, 0.35);
+    border-bottom-color: rgba(100, 74, 150, 0.35);
+    color: rgba(255, 255, 255, 0.45);
+}
+
 /* ---- Mailbox card ---------------------------------------------------------
  * Same night card as the Claude panel; the mail is on light "paper" rows. */
 .claude-island-mailbox {

@@ -144,6 +144,27 @@ export class ApprovalBroker {
         this._scan();
     }
 
+    /**
+     * Answer Claude's question(s) (AskUserQuestion).
+     * @param {string} id
+     * @param {object} answers - {question text: answer}
+     */
+    answerQuestions(id, answers) {
+        const req = this._requests.find(r => r.id === id);
+        if (!req)
+            return;
+        this._write(id, hookReply({behavior: 'allow', updatedInput: {...req.input, answers}}));
+        this._scan();
+    }
+
+    /** Leave Claude's question unanswered. */
+    skipQuestions(id) {
+        if (!this._requests.some(r => r.id === id))
+            return;
+        this._write(id, hookReply({behavior: 'deny', message: 'The user skipped these questions in Claude Island.'}));
+        this._scan();
+    }
+
     /** Deny everything the dropdown's own run left waiting (it ended). */
     denyPanel() {
         for (const r of this._requests) {

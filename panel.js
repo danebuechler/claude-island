@@ -15,6 +15,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {MeadowBanner, GrassStrip} from './banner.js';
 import {UsageWatcher, formatResetIn} from './usage.js';
 import {describeSuggestion} from './approvals.js';
+import {QuestionCard} from './question.js';
 
 const CARD_WIDTH = 420;
 const CONTENT_WIDTH = CARD_WIDTH - 2 * 2; // the card's 2px border; rows pad themselves
@@ -520,6 +521,14 @@ export const IslandPanel = GObject.registerClass({
         this._approval.add_child(buttons);
 
         this._body.add_child(this._approval);
+
+        // Claude's questions get their own card.
+        this._question = new QuestionCard();
+        this._question.connect('submit', (_c, json) =>
+            this._approvals.answerQuestions(this._question.requestId, JSON.parse(json)));
+        this._question.connect('terminal', () => this._approvals.answer(this._question.requestId, 'terminal'));
+        this._question.connect('skip', () => this._approvals.skipQuestions(this._question.requestId));
+        this._body.add_child(this._question);
     }
 
     _showApproval(requests) {
@@ -529,13 +538,26 @@ export const IslandPanel = GObject.registerClass({
         this._currentRequest = req ?? null;
 
         if (!req) {
-            if (this._approval.visible) {
+            if (this._approval.visible || this._question.visible) {
                 this._approval.hide();
+                this._question.hide();
+                this._question.clear();
                 this._setBusy(this._runner.running);
                 this._resizeCard();
             }
             return;
         }
+
+        if (req.tool === 'AskUserQuestion') {
+            this._approval.hide();
+            this._question.showRequest(req, requests.length - 1);
+            this._banner.setMode('waiting');
+            this._statusLabel.text = 'has a question';
+            this._reveal(this._question);
+            return;
+        }
+        this._question.hide();
+        this._question.clear();
 
         const {title, detail, tooLong} = describeRequest(req);
         this._approvalTitle.text = title;
@@ -557,10 +579,15 @@ export const IslandPanel = GObject.registerClass({
         this._banner.setMode('waiting');
         this._statusLabel.text = 'needs your OK';
 
-        if (!this._approval.visible) {
-            this._approval.opacity = 0;
-            this._approval.show();
-            this._approval.ease({
+        this._reveal(this._approval);
+    }
+
+    // Fade a card in (if it isn't showing yet) and fit the panel to it.
+    _reveal(card) {
+        if (!card.visible) {
+            card.opacity = 0;
+            card.show();
+            card.ease({
                 opacity: 255,
                 delay: 80,
                 duration: 200,
@@ -648,7 +675,7 @@ export const IslandPanel = GObject.registerClass({
                 GLib.source_remove(this._happyId);
             this._happyId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
                 this._happyId = 0;
-                if (this._content && !this._runner.running && !this._approval.visible)
+                if (this._content && !this._runner.running && !this._approval.visible && !this._question.visible)
                     this._banner.setMode('idle');
                 return GLib.SOURCE_REMOVE;
             });

@@ -31,6 +31,10 @@ behind it.
   terminal asks at the same time; whichever you answer first wins. If Claude
   Island isn't running, the hook steps aside at once and the terminal asks
   as usual.
+- **Claude's questions.** When Claude asks you something (AskUserQuestion),
+  the dropdown shows up to 4 questions with their choices (single or
+  multiple), an "Other" answer you can type, Send, Skip and Reply in
+  terminal.
 - **Music.** Media controls in the panel (MPRIS), with Spotify album covers.
   When music plays the robots sing on the free space left of the clock. At
   work they keep singing.
@@ -54,7 +58,7 @@ gnome-extensions pack --force \
   --extra-source=banner.js --extra-source=status.js \
   --extra-source=panel.js --extra-source=ask.js --extra-source=media.js \
   --extra-source=usage.js --extra-source=mail.js --extra-source=mailbox.js \
-  --extra-source=approvals.js --extra-source=permission-hook.sh --extra-source=LICENSE \
+  --extra-source=approvals.js --extra-source=question.js --extra-source=permission-hook.sh --extra-source=LICENSE \
   --schema=schemas/org.gnome.shell.extensions.claude-island.gschema.xml .
 gnome-extensions install --force claude-island@danebuechler.shell-extension.zip
 glib-compile-schemas ~/.local/share/gnome-shell/extensions/claude-island@danebuechler/schemas
@@ -124,9 +128,10 @@ GPL-3.0-or-later (see [LICENSE](LICENSE)).
 
 - MPRIS discovery and player selection adapted from
   [Dynamic Music Pill](https://github.com/Andbal23/dynamic-music-pill) (GPL-3.0).
-- The Always and "reply in terminal" approval choices follow
-  [Coucou](https://github.com/Louis-CFM/coucou) (MIT, Copyright (c) 2026
-  Louis Raillé). Coucou's name, Mochi character, icon and sounds are not used.
+- The Always and "reply in terminal" approval choices and the question card
+  follow [Coucou](https://github.com/Louis-CFM/coucou) (MIT, Copyright (c)
+  2026 Louis Raillé). Coucou's name, Mochi character, icon and sounds are not
+  used.
 - Plan usage approach adapted from
   [Claudeland](https://github.com/FabioSM46/claudeland) (MIT; notice kept in `usage.js`).
 
