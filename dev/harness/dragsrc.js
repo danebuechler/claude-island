@@ -14,7 +14,16 @@ app.connect('activate', () => {
     const src = new Gtk.DragSource({actions: Gdk.DragAction.COPY});
     src.connect('prepare', () => {
         printerr('SRC paths ' + JSON.stringify(paths));
-        // Offer text/uri-list directly (MODE=filelist offers a GdkFileList instead).
+        // Offer text/uri-list directly (MODE=filelist offers a GdkFileList
+        // instead, MODE=text plain text, MODE=link a web link).
+        if (GLib.getenv('MODE') === 'text')
+            return Gdk.ContentProvider.new_for_bytes('text/plain;charset=utf-8', new GLib.Bytes(new TextEncoder().encode('some dragged text')));
+        if (GLib.getenv('MODE') === 'link') {
+            return Gdk.ContentProvider.new_union([
+                Gdk.ContentProvider.new_for_bytes('text/uri-list', new GLib.Bytes(new TextEncoder().encode('https://example.com/page\r\n'))),
+                Gdk.ContentProvider.new_for_bytes('text/plain;charset=utf-8', new GLib.Bytes(new TextEncoder().encode('https://example.com/page'))),
+            ]);
+        }
         if (GLib.getenv('MODE') === 'filelist') {
             const v = new GObject.Value();
             v.init(Gdk.FileList.$gtype);

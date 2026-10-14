@@ -5,7 +5,7 @@
 // files themselves stay where they are.
 //
 // Dropping: GNOME Shell's own interface can't receive files dropped from
-// apps on Wayland, so while a drag is going on DropZone shows a small
+// apps on Wayland, so while files are being dragged DropZone shows a small
 // helper window (drop-helper.js, GTK 4 run by gjs) just under the top bar
 // and keeps it above everything. The helper starts with the first drag and
 // quits after 2 minutes without one.
@@ -26,6 +26,9 @@ const MAX_FILES = 30;
 const HIDE_DELAY_MS = 450;      // let the drop reach the helper first
 const QUIT_AFTER_S = 120;
 const GAP_BELOW_BAR = 6;
+// Formats only file drags offer (the file portal's, and Files' own).
+const FILE_TYPES = ['application/vnd.portal.files', 'application/vnd.portal.filetransfer',
+    'x-special/gnome-copied-files'];
 
 /** The list of held files, kept in the 'shelf-files' setting. */
 export class Shelf {
@@ -114,6 +117,8 @@ export class DropZone {
         this._hideId = 0;
         this._quitId = 0;
         this._dragging = false;
+        this._showing = false;
+        this._dragSerial = 0;
         const dnd = global.backend.get_dnd();
         dnd.connectObject(
             'dnd-enter', () => this._dragStart(),
@@ -124,22 +129,60 @@ export class DropZone {
 
     _dragStart() {
         this._dragging = true;
-        if (this._hideId)
-            GLib.source_remove(this._hideId);
-        this._hideId = 0;
-        if (this._quitId)
-            GLib.source_remove(this._quitId);
-        this._quitId = 0;
-        if (this._proc)
-            this._command('show');
-        else
-            this._spawn();
+        const drag = ++this._dragSerial;
+        this._isFileDrag(isFiles => {
+            // Only files: text, links, tabs and the like don't open the zone.
+            if (!isFiles || !this._dragging || drag !== this._dragSerial)
+                return;
+            if (this._hideId)
+                GLib.source_remove(this._hideId);
+            this._hideId = 0;
+            if (this._quitId)
+                GLib.source_remove(this._quitId);
+            this._quitId = 0;
+            this._showing = true;
+            if (this._proc)
+                this._command('show');
+            else
+                this._spawn();
+        });
+    }
+
+    // Is the drag that just started carrying files? Apps that drag files
+    // offer the file portal's formats or a list of file:// links; a web
+    // link's list holds http(s) links instead, so that one is read.
+    _isFileDrag(callback) {
+        const sel = global.display.get_selection();
+        const types = sel.get_mimetypes(Meta.SelectionType.SELECTION_DND);
+        if (FILE_TYPES.some(t => types.includes(t))) {
+            callback(true);
+            return;
+        }
+        if (!types.includes('text/uri-list')) {
+            callback(false);
+            return;
+        }
+        const out = Gio.MemoryOutputStream.new_resizable();
+        sel.transfer_async(Meta.SelectionType.SELECTION_DND, 'text/uri-list', 64 * 1024, out, null,
+            (s, res) => {
+                let uris = [];
+                try {
+                    s.transfer_finish(res);
+                    out.close(null);
+                    uris = new TextDecoder().decode(out.steal_as_bytes().toArray())
+                        .split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+                } catch (e) {
+                    // the drag ended or the app didn't answer
+                }
+                callback(uris.length > 0 && uris.every(u => u.startsWith('file://')));
+            });
     }
 
     _dragEnd() {
         this._dragging = false;
-        if (this._hideId)
+        if (!this._showing || this._hideId)
             return;
+        this._showing = false;
         this._hideId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HIDE_DELAY_MS, () => {
             this._hideId = 0;
             if (!this._dragging)
