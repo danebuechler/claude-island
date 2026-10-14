@@ -5,7 +5,7 @@ H=$(cd "$(dirname "$0")" && pwd)
 pids() {
     for p in $(pgrep -u "$(id -u)"); do
         [ "$p" = $$ ] && continue
-        tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -aqx "XDG_RUNTIME_DIR=$H/run" && echo "$p"
+        { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | grep -aqx "XDG_RUNTIME_DIR=$H/run" && echo "$p"
     done
 }
 P=$(pids)
