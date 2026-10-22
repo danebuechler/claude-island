@@ -333,6 +333,21 @@ def live_sessions(limit=6):
     return out[:limit]
 
 
+_parsed = {}  # path -> ((size, mtime), parse result, start folder)
+
+
+def parsed(path):
+    st = os.stat(path)
+    key = (st.st_size, st.st_mtime_ns)
+    hit = _parsed.get(path)
+    if hit and hit[0] == key:
+        return hit[1], hit[2]
+    p = parse_transcript(read_tail(path))
+    folder = (hit[2] if hit else None) or start_folder(path) or p['cwd']
+    _parsed[path] = (key, p, folder)
+    return p, folder
+
+
 def sessions(with_lines=False):
     result = []
     for s in live_sessions():
@@ -340,10 +355,9 @@ def sessions(with_lines=False):
         if not path:
             continue
         try:
-            p = parse_transcript(read_tail(path))
+            p, folder = parsed(path)
         except OSError:
             continue
-        folder = start_folder(path) or p['cwd']
         name = 'Quick ask' if folder == WORK_DIR else (os.path.basename(folder) or 'Claude Code')
         edits = [{'file': e['file'], 'added': e['added'], 'removed': e['removed'],
                   **({'lines': e['lines'][:600]} if with_lines else {})} for e in p['edits']]
@@ -681,6 +695,9 @@ def snapshot():
 
 def watcher():
     while True:
+        if not devices.devices:  # nobody to tell
+            time.sleep(2)
+            continue
         try:
             key = json.dumps({k: v for k, v in snapshot().items() if k != 'usage'}, sort_keys=True)
             u = read_json(USAGE_CACHE, {}) or {}

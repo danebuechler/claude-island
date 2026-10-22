@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
  */
 class LiveService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var watching = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -41,6 +42,8 @@ class LiveService : Service() {
             .build()
         ServiceCompat.startForeground(this, 1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         Repo.hold("service")
+        if (watching) return START_STICKY
+        watching = true
         scope.launch {
             // Stop when unpaired or when the setting is turned off.
             Prefs.settings.collect { if (!it.keepConnected) stopSelf() }
