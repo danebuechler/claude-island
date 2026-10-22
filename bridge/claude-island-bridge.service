@@ -1,0 +1,16 @@
+# Claude Island phone bridge (see bridge/bridge.py). Installed to
+# ~/.config/systemd/user/ and turned on or off from the dropdown's Phone tab.
+[Unit]
+Description=Claude Island phone bridge
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -B %h/.local/share/gnome-shell/extensions/claude-island@danebuechler/bridge/bridge.py
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

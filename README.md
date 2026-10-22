@@ -47,6 +47,14 @@ behind it.
   it into Files, a chat or an email), show it in Files, or attach it to a
   question; Claude gets read access to attached files' folders for that
   question only (`--add-dir`). The shelf keeps paths only.
+- **Phone app (Android).** A companion app for Android 12 and later
+  (`android/`): your sessions with their steps and diffs, approvals and
+  Claude's questions (also as notifications with Allow / Deny), plan usage,
+  last week's numbers, a chat with Claude, a "Your team" home-screen
+  widget and long-press shortcuts. Light, dark or your phone's own colours,
+  accent and robot colours of your choice. It reaches this computer from
+  anywhere through a Cloudflare quick tunnel run by the phone bridge
+  (`bridge/`), paired once with a QR code from the dropdown's Phone tab.
 - **Clipboard history.** The last 5 things you copied (text, pictures or
   files) since the computer started; click one to copy it again. Copies
   that password managers mark as secret are skipped.
@@ -75,7 +83,7 @@ gnome-extensions pack --force \
   --extra-source=usage.js --extra-source=mail.js --extra-source=mailbox.js \
   --extra-source=approvals.js --extra-source=question.js \
   --extra-source=sessions.js --extra-source=shelf.js --extra-source=drop-helper.js \
-  --extra-source=clipboard.js \
+  --extra-source=clipboard.js --extra-source=phone.js --extra-source=bridge \
   --extra-source=permission-hook.sh --extra-source=LICENSE \
   --schema=schemas/org.gnome.shell.extensions.claude-island.gschema.xml .
 gnome-extensions install --force claude-island@danebuechler.shell-extension.zip
@@ -95,12 +103,37 @@ install -m 755 permission-hook.sh ~/.claude/hooks/claude-island-permission.sh
 Then merge the `hooks` block from [`hooks/hooks.json`](hooks/hooks.json) into
 `~/.claude/settings.json` (back the file up first).
 
+### Phone app
+
+1. Install `cloudflared` (Cloudflare's tunnel program) to `~/.local/bin`:
+   download `cloudflared-linux-amd64` from
+   https://github.com/cloudflare/cloudflared/releases, check its SHA-256
+   against the release notes, `install -m 755` it as
+   `~/.local/bin/cloudflared`.
+2. Install the bridge service (the extension must be installed first):
+   ```sh
+   mkdir -p ~/.config/systemd/user
+   cp bridge/claude-island-bridge.service ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   ```
+   Then turn it on from the dropdown: Phone → Turn on.
+3. Install the app on the phone (`android/app/build/outputs/apk/release/app-release.apk`,
+   build it with `cd android && ./gradlew assembleRelease`; the signing key
+   is read from `~/.config/claude-island/android-signing.properties`).
+4. In the dropdown, Phone → Pair a phone, and scan the code with the phone's
+   camera.
+
+A quick tunnel's address changes when the bridge restarts it (for example
+after a reboot); pair again then.
+
 ## Uninstall
 
 ```sh
 gnome-extensions uninstall claude-island@danebuechler
+systemctl --user disable --now claude-island-bridge.service; rm -f ~/.config/systemd/user/claude-island-bridge.service
 rm ~/.claude/hooks/claude-island-status.sh ~/.claude/hooks/claude-island-permission.sh
 rm -rf ~/.cache/claude-status ~/.cache/claude-island ~/.local/share/claude-island /tmp/claude-island-$(id -u)
+rm -f ~/.config/claude-island/bridge.json   # paired phones
 dconf reset -f /org/gnome/shell/extensions/claude-island/
 ```
 
@@ -140,6 +173,15 @@ Remove the hook entries that run `claude-island-status.sh` and
   are never kept; anything else you copy is, so use Clear after copying a
   password from somewhere that doesn't mark it. Turn it off with
   `gsettings --schemadir ~/.local/share/gnome-shell/extensions/claude-island@danebuechler/schemas set org.gnome.shell.extensions.claude-island clipboard-history false`.
+- **Phone bridge:** listens on 127.0.0.1 only. The Cloudflare tunnel is
+  open only while a phone is paired or a pairing code is showing. Every
+  request needs the phone's 256-bit token (stored hashed, `0600`);
+  pairing codes are 256-bit, single-use and expire after 10 minutes; 20
+  failed tries a minute from one address lock that address out. Unpair a
+  phone from the Phone tab and it is cut off at once. The Claude sign-in
+  token never leaves this computer. On the phone the token is encrypted
+  with a hardware-backed key and excluded from backups, and the app talks
+  https only.
 - **Session view:** reads `~/.claude/projects/*/<session>.jsonl` (last
   512 KB) while the dropdown is open; nothing is copied or sent.
 - **Processes:** `claude -p` runs are stopped when you press Stop, when the

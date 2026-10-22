@@ -55,9 +55,18 @@ export class ApprovalBroker {
         // Private, whatever it was before.
         GLib.chmod(PERMISSION_DIR, 0o700);
         this._dir = Gio.File.new_for_path(PERMISSION_DIR);
-        // Anything already here was left by an earlier run of the shell or
-        // extension; its hook has given up (or will, finding it gone).
-        this._eachFile(name => this._dir.get_child(name).delete(null));
+        // Clear what earlier runs left behind: requests whose hook has
+        // ended. A hook that is still waiting (the phone may be answering
+        // it while the screen was locked) and the phone bridge's own
+        // .listening-bridge are kept.
+        this._eachFile(name => {
+            if (name === '.listening-bridge')
+                return;
+            const pid = /^[ps]-[0-9]+-([0-9]+)\.(json|answer)$/.exec(name)?.[1];
+            if (pid && GLib.file_test(`/proc/${pid}`, GLib.FileTest.EXISTS))
+                return;
+            this._dir.get_child(name).delete(null);
+        });
         this._monitor = this._dir.monitor_directory(Gio.FileMonitorFlags.NONE, null);
         this._monitor.connect('changed', () => this._queueScan());
         const pid = new Gio.Credentials().get_unix_pid();

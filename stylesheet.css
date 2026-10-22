@@ -547,6 +547,32 @@
 .claude-island-clip-meta,
 .claude-island-clips-hint { font-size: 7.5pt; color: rgba(255, 255, 255, 0.5); }
 
+/* ---- Phone tab ------------------------------------------------------------ */
+.claude-island-phone { spacing: 10px; }
+.claude-island-phone-top { spacing: 10px; }
+.claude-island-phone-title { font-size: 9.5pt; font-weight: 700; }
+.claude-island-phone-sub { font-size: 8pt; color: rgba(255, 255, 255, 0.6); }
+.claude-island-phone-pair { spacing: 8px; padding: 6px 0; }
+.claude-island-phone-qr {
+    background-color: #ffffff;
+    border-radius: 10px;
+    padding: 8px;
+}
+.claude-island-phone-list { spacing: 6px; }
+.claude-island-phone-row {
+    spacing: 10px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background-color: rgba(0, 0, 0, 0.22);
+}
+.claude-island-phone-icon { color: rgba(255, 255, 255, 0.75); }
+.claude-island-tray-button.primary {
+    color: #ffffff;
+    font-weight: 700;
+    background-color: rgb(217, 119, 87);
+}
+.claude-island-tray-button.primary:hover { background-color: rgb(232, 138, 106); }
+
 /* ---- Claude's questions (AskUserQuestion) --------------------------------
  * Like the approval card, in the lavender of the answer bubble. */
 .claude-island-question {

@@ -1,0 +1,196 @@
+package io.github.danebuechler.claudeisland
+
+import android.content.Context
+import android.os.Build
+import io.github.danebuechler.claudeisland.net.Api
+import io.github.danebuechler.claudeisland.net.ApiException
+import io.github.danebuechler.claudeisland.net.ChatMessage
+import io.github.danebuechler.claudeisland.net.Secrets
+import io.github.danebuechler.claudeisland.net.Snapshot
+import io.github.danebuechler.claudeisland.net.Week
+import io.github.danebuechler.claudeisland.widget.TeamWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+enum class Link { UNPAIRED, CONNECTING, ONLINE, OFFLINE }
+
+data class UiState(
+    val link: Link = Link.UNPAIRED,
+    val problem: String? = null,
+    val pairing: Secrets.Pairing? = null,
+    val snap: Snapshot? = null,
+    val week: Week? = null,
+    val chat: List<ChatMessage> = emptyList(),
+    val chatRunning: Boolean = false,
+)
+
+/**
+ * The live connection to the laptop, shared by the app, the background
+ * service and the widget. It runs only while something holds it (the app
+ * on screen, or the background connection) and long-polls the bridge, so
+ * changes arrive within a second without constant traffic.
+ */
+object Repo {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val flow = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> get() = flow
+    private lateinit var app: Context
+    private var job: Job? = null
+    private val holders = mutableSetOf<String>()
+    private val listeners = mutableListOf<(Snapshot?, Snapshot) -> Unit>()
+    private var weekAt = 0L
+
+    fun init(context: Context) {
+        if (this::app.isInitialized) return
+        app = context.applicationContext
+        Prefs.load(app)
+        val p = Secrets.load(app)
+        flow.value = UiState(link = if (p == null) Link.UNPAIRED else Link.CONNECTING, pairing = p)
+    }
+
+    fun onSnapshot(listener: (Snapshot?, Snapshot) -> Unit) = synchronized(listeners) { listeners.add(listener) }
+
+    @Synchronized fun hold(who: String) {
+        holders.add(who)
+        ensureRunning()
+    }
+
+    @Synchronized fun release(who: String) {
+        holders.remove(who)
+        if (holders.isEmpty()) {
+            job?.cancel()
+            job = null
+        }
+    }
+
+    @Synchronized private fun ensureRunning() {
+        if (job?.isActive == true || holders.isEmpty() || flow.value.pairing == null) return
+        job = scope.launch { loop() }
+    }
+
+    private suspend fun loop() {
+        var backoff = 2000L
+        while (scope.isActive) {
+            val p = flow.value.pairing ?: return
+            val api = Api(p.url, p.token)
+            try {
+                var snap = api.state()
+                publish(snap)
+                backoff = 2000L
+                refreshChat(api)
+                while (true) {
+                    val v = api.waitForChange(snap.version)
+                    if (v != snap.version) {
+                        val before = snap
+                        snap = api.state()
+                        publish(snap)
+                        if (before.chatRunning != snap.chatRunning) refreshChat(api)
+                    }
+                }
+            } catch (e: ApiException) {
+                if (e.code == 401) {
+                    flow.update { it.copy(link = Link.OFFLINE, problem = "This phone isn't paired any more. Pair it again from Claude Island on your computer.") }
+                    delay(60000)
+                } else {
+                    offline(e.message)
+                    delay(backoff)
+                }
+            } catch (e: IOException) {
+                offline(null)
+                delay(backoff)
+                backoff = (backoff * 2).coerceAtMost(30000L)
+            }
+        }
+    }
+
+    private fun offline(message: String?) {
+        flow.update {
+            it.copy(
+                link = Link.OFFLINE,
+                problem = message ?: "Can't reach ${it.pairing?.host ?: "your computer"}. If it restarted, open Claude Island there and pair again.",
+            )
+        }
+    }
+
+    private fun publish(snap: Snapshot) {
+        val before = flow.value.snap
+        flow.update { it.copy(link = Link.ONLINE, problem = null, snap = snap, chatRunning = snap.chatRunning) }
+        synchronized(listeners) { listeners.toList() }.forEach { it(before, snap) }
+        scope.launch { runCatching { TeamWidget.refresh(app) } }
+    }
+
+    private fun refreshChat(api: Api) {
+        runCatching { api.chat() }.onSuccess { (messages, running) ->
+            flow.update { it.copy(chat = messages, chatRunning = running) }
+        }
+    }
+
+    private fun api(): Api? = flow.value.pairing?.let { Api(it.url, it.token) }
+
+    /** Runs a call to the laptop; returns an error message or null. */
+    private suspend fun <T> run(block: (Api) -> T): Result<T> = withContext(Dispatchers.IO) {
+        val a = api() ?: return@withContext Result.failure(IOException("Not paired"))
+        runCatching { block(a) }
+    }
+
+    suspend fun answer(id: String, choice: String) = run { it.answer(id, choice) }
+    suspend fun answerQuestions(id: String, answers: Map<String, String>) = run { it.answerQuestions(id, answers) }
+    suspend fun diff(sid: String, file: String) = run { it.diff(sid, file) }
+
+    suspend fun sendChat(text: String, fresh: Boolean): Result<Boolean> {
+        val s = Prefs.settings.value
+        flow.update { it.copy(chat = it.chat + ChatMessage("user", text, false, System.currentTimeMillis() / 1000), chatRunning = true) }
+        return run { it.sendChat(text, s.chatModel, s.chatEffort, fresh) }
+    }
+
+    suspend fun stopChat() = run { it.stopChat() }
+    suspend fun clearChat(): Result<Unit> {
+        flow.update { it.copy(chat = emptyList()) }
+        return run { it.clearChat() }
+    }
+
+    suspend fun loadWeek(force: Boolean = false) {
+        if (!force && System.currentTimeMillis() - weekAt < 10 * 60 * 1000 && flow.value.week != null) return
+        run { it.week() }.onSuccess { w ->
+            weekAt = System.currentTimeMillis()
+            flow.update { it.copy(week = w) }
+        }
+    }
+
+    /** Pair with the laptop using the link from its QR code. */
+    suspend fun pair(url: String, secret: String): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(url.startsWith("https://") || url.startsWith("http://127.0.0.1") || url.startsWith("http://10.0.2.2")) {
+                "That pairing link isn't from Claude Island."
+            }
+            val (token, host) = Api.pair(url, secret, "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+            val p = Secrets.Pairing(url, token, host.ifEmpty { "your computer" })
+            Secrets.save(app, p)
+            flow.value = UiState(link = Link.CONNECTING, pairing = p)
+            weekAt = 0
+            ensureRunning()
+            p.host
+        }
+    }
+
+    suspend fun unpair() {
+        withContext(Dispatchers.IO) { runCatching { api()?.unpair() } }
+        synchronized(this) {
+            job?.cancel()
+            job = null
+        }
+        Secrets.clear(app)
+        flow.value = UiState(link = Link.UNPAIRED)
+        runCatching { TeamWidget.refresh(app) }
+    }
+}

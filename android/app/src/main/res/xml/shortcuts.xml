@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="chat" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_chat" android:shortcutShortLabel="@string/shortcut_chat">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.danebuechler.claudeisland"
+            android:targetClass="io.github.danebuechler.claudeisland.MainActivity"
+            android:data="claudeisland://open/chat" />
+    </shortcut>
+    <shortcut android:shortcutId="home" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_home" android:shortcutShortLabel="@string/shortcut_home">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.danebuechler.claudeisland"
+            android:targetClass="io.github.danebuechler.claudeisland.MainActivity"
+            android:data="claudeisland://open/home" />
+    </shortcut>
+</shortcuts>

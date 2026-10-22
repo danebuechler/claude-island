@@ -14,7 +14,8 @@
 #                              when you answer in the terminal).
 #
 # Never blocks Claude: with --all it exits at once, giving no answer (so the
-# normal prompt is used), when Claude Island isn't running, and it gives up
+# normal prompt is used), when neither Claude Island nor its phone bridge is
+# listening, and it gives up
 # quietly after 15 minutes, when the extension goes away, or when the
 # extension drops the request.
 #
@@ -35,12 +36,18 @@ if [ "$dir" = --all ]; then
 fi
 [ -n "$dir" ] && [ -d "$dir" ] && [ -O "$dir" ] || exit 0
 
-# Is Claude Island listening? It writes GNOME Shell's process id here.
+# Is Claude Island listening? The extension writes GNOME Shell's process
+# id to .listening; the phone bridge writes its own to .listening-bridge
+# while a phone is paired (so the phone can answer while the screen is
+# locked).
 listening() {
-    local pid
-    pid=$(cat "$dir/.listening" 2>/dev/null) || return 1
-    case "$pid" in ''|*[!0-9]*) return 1 ;; esac
-    kill -0 "$pid" 2>/dev/null
+    local f pid
+    for f in "$dir/.listening" "$dir/.listening-bridge"; do
+        pid=$(cat "$f" 2>/dev/null) || continue
+        case "$pid" in ''|*[!0-9]*) continue ;; esac
+        kill -0 "$pid" 2>/dev/null && return 0
+    done
+    return 1
 }
 [ "$mode" = all ] && ! listening && exit 0
 

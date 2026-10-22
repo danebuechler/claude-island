@@ -1,0 +1,191 @@
+package io.github.danebuechler.claudeisland.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import io.github.danebuechler.claudeisland.Link
+import io.github.danebuechler.claudeisland.Prefs
+import io.github.danebuechler.claudeisland.Repo
+import io.github.danebuechler.claudeisland.Settings
+import io.github.danebuechler.claudeisland.UiState
+import kotlinx.coroutines.launch
+
+val MODELS = listOf("opus" to "Opus", "sonnet" to "Sonnet", "haiku" to "Haiku")
+val EFFORTS = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
+
+@Composable
+fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var text by rememberSaveable { mutableStateOf("") }
+    var fresh by rememberSaveable { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val list = rememberLazyListState()
+    val island = LocalIsland.current
+    LaunchedEffect(ui.chat.size) { if (ui.chat.isNotEmpty()) list.animateScrollToItem(ui.chat.size) }
+
+    Column(modifier.fillMaxSize().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Chat", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = { scope.launch { Repo.clearChat() }; fresh = true }, enabled = !ui.chatRunning) {
+                Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.size(4.dp)); Text("New chat")
+            }
+        }
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            MODELS.forEach { (k, label) ->
+                FilterChip(settings.chatModel == k, { Prefs.update(context) { it.copy(chatModel = k) } }, { Text(label) })
+            }
+            Spacer(Modifier.weight(1f))
+        }
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            EFFORTS.forEach { (k, label) ->
+                FilterChip(settings.chatEffort == k, { Prefs.update(context) { it.copy(chatEffort = k) } }, { Text(label) })
+            }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (ui.chat.isEmpty()) {
+                item {
+                    Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row { Robot(island.mate, "idle", size = 56.dp); Robot(island.hero, "idle", size = 56.dp) }
+                        Text("Ask Claude anything. It runs on ${ui.pairing?.host ?: "your computer"}.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 12.dp))
+                    }
+                }
+            }
+            items(ui.chat) { m ->
+                val mine = m.role == "user"
+                Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+                    SelectionContainer {
+                        Text(
+                            if (mine) AnnotatedString(m.text) else markdown(m.text),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (m.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.widthIn(max = 320.dp)
+                                .clip(RoundedCornerShape(18.dp, 18.dp, if (mine) 4.dp else 18.dp, if (mine) 18.dp else 4.dp))
+                                .background(if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+            if (ui.chatRunning) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Robot(island.hero, "working", size = 36.dp)
+                        Text("thinking…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f),
+                placeholder = { Text("Ask Claude…") }, maxLines = 5, shape = RoundedCornerShape(22.dp),
+                enabled = ui.link == Link.ONLINE,
+            )
+            Spacer(Modifier.size(8.dp))
+            if (ui.chatRunning) {
+                FilledIconButton(onClick = { scope.launch { Repo.stopChat() } }) { Icon(Icons.Filled.Close, "Stop") }
+            } else {
+                FilledIconButton(
+                    onClick = {
+                        val q = text.trim()
+                        if (q.isEmpty()) return@FilledIconButton
+                        text = ""
+                        error = null
+                        scope.launch {
+                            Repo.sendChat(q, fresh).onFailure { error = it.message }.onSuccess { fresh = false }
+                        }
+                    },
+                    enabled = text.isNotBlank() && ui.link == Link.ONLINE,
+                ) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+            }
+        }
+    }
+}
+
+/** Light Markdown: **bold**, `code`, # headings and code fences. */
+fun markdown(text: String): AnnotatedString = buildAnnotatedString {
+    var inFence = false
+    text.lines().forEachIndexed { i, raw ->
+        if (i > 0) append('\n')
+        if (raw.trimStart().startsWith("```")) { inFence = !inFence; return@forEachIndexed }
+        if (inFence) { withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(raw) }; return@forEachIndexed }
+        val heading = Regex("^#{1,6}\\s+").find(raw)
+        val line = if (heading != null) raw.substring(heading.range.last + 1) else raw
+        val start = length
+        var j = 0
+        while (j < line.length) {
+            when {
+                line.startsWith("**", j) && line.indexOf("**", j + 2) > 0 -> {
+                    val end = line.indexOf("**", j + 2)
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.substring(j + 2, end)) }
+                    j = end + 2
+                }
+                line[j] == '`' && line.indexOf('`', j + 1) > 0 -> {
+                    val end = line.indexOf('`', j + 1)
+                    withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(line.substring(j + 1, end)) }
+                    j = end + 1
+                }
+                else -> { append(line[j]); j++ }
+            }
+        }
+        if (heading != null) addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, length)
+    }
+}
+
+fun copy(context: Context, text: String) {
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Claude", text))
+}

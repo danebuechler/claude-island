@@ -19,6 +19,7 @@ import {QuestionCard} from './question.js';
 import {SessionView} from './sessions.js';
 import {ShelfView} from './shelf.js';
 import {ClipboardView} from './clipboard.js';
+import {PhoneView} from './phone.js';
 
 const CARD_WIDTH = 420;
 const CONTENT_WIDTH = CARD_WIDTH - 2 * 2; // the card's 2px border; rows pad themselves
@@ -354,6 +355,14 @@ export const IslandPanel = GObject.registerClass({
         this._clipView.connect('resized', () => this._resizeCard());
         this._addTab(tabs, 'clipboard', 'Clipboard', 'edit-paste-symbolic', this._clipView,
             () => this._clips.clips.length);
+
+        this._phoneView = new PhoneView();
+        this._phoneView.connect('resized', () => {
+            this._syncTabs();
+            this._resizeCard();
+        });
+        this._addTab(tabs, 'phone', 'Phone', 'phone-symbolic', this._phoneView,
+            () => this._phoneView.count);
         this._body.add_child(this._tray);
     }
 
@@ -902,6 +911,7 @@ export const IslandPanel = GObject.registerClass({
 
         this._content.width = CONTENT_WIDTH;
         this._sessions.setActive(true);
+        this._phoneView?.refresh();
         this.show();
         this._card.remove_all_transitions();
         this._content.remove_all_transitions();
