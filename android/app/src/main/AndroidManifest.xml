@@ -65,5 +65,32 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/team_widget" />
         </receiver>
+        <receiver
+            android:name=".widget.StatusWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_status">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/status_widget" />
+        </receiver>
+        <receiver
+            android:name=".widget.UsageWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_usage">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/usage_widget" />
+        </receiver>
+        <receiver
+            android:name=".widget.GlassWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_glass">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/glass_widget" />
+        </receiver>
     </application>
 </manifest>

@@ -9,7 +9,8 @@ import io.github.danebuechler.claudeisland.net.Relay
 import io.github.danebuechler.claudeisland.net.Secrets
 import io.github.danebuechler.claudeisland.net.Snapshot
 import io.github.danebuechler.claudeisland.net.Week
-import io.github.danebuechler.claudeisland.widget.TeamWidget
+import io.github.danebuechler.claudeisland.widget.IslandWidget
+import io.github.danebuechler.claudeisland.widget.WidgetData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -148,6 +149,18 @@ object Repo {
         }
     }
 
+    private var widgetKey = ""
+
+    /** Save what the widgets show and redraw them, only when it changed. */
+    private fun updateWidgets() {
+        val s = flow.value
+        val data = if (s.pairing == null) WidgetData() else WidgetData.from(s.pairing.host, s.link == Link.ONLINE, s.snap)
+        if (data.key() == widgetKey) return
+        widgetKey = data.key()
+        data.save(app)
+        runCatching { IslandWidget.refreshAll(app) }
+    }
+
     private fun offline(message: String?) {
         flow.update {
             it.copy(
@@ -155,13 +168,14 @@ object Repo {
                 problem = message ?: "Can't reach ${it.pairing?.host ?: "your computer"}. It may be asleep or offline; this reconnects by itself.",
             )
         }
+        updateWidgets()
     }
 
     private fun publish(snap: Snapshot) {
         val before = flow.value.snap
         flow.update { it.copy(link = Link.ONLINE, problem = null, snap = snap, chatRunning = snap.chatRunning) }
         synchronized(listeners) { listeners.toList() }.forEach { it(before, snap) }
-        scope.launch { runCatching { TeamWidget.refresh(app) } }
+        updateWidgets()
     }
 
     private fun refreshChat(api: Api) {
@@ -231,6 +245,6 @@ object Repo {
         }
         Secrets.clear(app)
         flow.value = UiState(link = Link.UNPAIRED)
-        runCatching { TeamWidget.refresh(app) }
+        updateWidgets()
     }
 }

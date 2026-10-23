@@ -13,6 +13,9 @@ import io.github.danebuechler.claudeisland.net.Snapshot
 import io.github.danebuechler.claudeisland.net.describe
 import io.github.danebuechler.claudeisland.net.questions
 import io.github.danebuechler.claudeisland.net.tooLongToReview
+import io.github.danebuechler.claudeisland.widget.IslandWidget
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 class App : Application() {
     override fun onCreate() {
@@ -20,6 +23,11 @@ class App : Application() {
         Repo.init(this)
         Notify.channels(this)
         Repo.onSnapshot { before, now -> Notify.update(this, before, now) }
+        // Robot colours and the like show in the widgets too.
+        runCatching { IslandWidget.refreshAll(this) } // e.g. after an update
+        kotlinx.coroutines.MainScope().launch {
+            Prefs.settings.drop(1).collect { runCatching { IslandWidget.refreshAll(this@App) } }
+        }
     }
 
     companion object {
