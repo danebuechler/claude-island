@@ -319,7 +319,7 @@ private fun WeekCard(w: Week) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-            WeekRow("Time with Claude", "${w.seconds / 3600} h ${(w.seconds % 3600) / 60}")
+            WeekRow("Time with Claude", "${w.seconds / 3600} h ${(w.seconds % 3600) / 60} min")
             WeekRow("Sessions", "${w.sessions}")
             WeekRow("Files changed", "${w.filesChanged}")
             WeekRow("Lines", "+%,d / −%,d".format(w.added, w.removed))
