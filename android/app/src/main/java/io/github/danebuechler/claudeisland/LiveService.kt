@@ -12,7 +12,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import android.content.IntentFilter
+import io.github.danebuechler.claudeisland.widget.IslandWidget
+import io.github.danebuechler.claudeisland.widget.Weather
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -51,10 +57,31 @@ class LiveService : Service() {
         scope.launch {
             Repo.state.collect { if (it.pairing == null) stopSelf() }
         }
+        // Island Glass: battery as it changes, temperature every 30 minutes.
+        registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        scope.launch {
+            while (isActive) {
+                val changed = withContext(Dispatchers.IO) { Weather.refresh(this@LiveService) }
+                if (changed) IslandWidget.refreshGlass(this@LiveService)
+                delay(5 * 60 * 1000L) // refresh() itself waits 30 minutes between fetches
+            }
+        }
         return START_STICKY
     }
 
+    private var lastBattery = -1
+    private val battery = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val level = Weather.battery(context) ?: return
+            if (level != lastBattery) {
+                lastBattery = level
+                IslandWidget.refreshGlass(context)
+            }
+        }
+    }
+
     override fun onDestroy() {
+        if (watching) runCatching { unregisterReceiver(battery) }
         Repo.release("service")
         scope.cancel()
         super.onDestroy()

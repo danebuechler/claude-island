@@ -104,6 +104,7 @@ object Art {
 
     /** Pixel grass along y (its top), with flowers; [white] for Island Glass. */
     private fun grass(c: Canvas, left: Float, right: Float, y: Float, density: Float, white: Boolean = false, depth: Float = 0f) {
+        if (white) return whiteGrass(c, left, right, y, density)
         val px = 2.5f * density
         val p = Paint()
         if (!white && depth > 0) {
@@ -125,6 +126,24 @@ object Art {
                 c.drawRect(x, y - 6 * px, x + px, y - 3 * px, p)
             }
             x += px
+            i++
+        }
+    }
+
+    /** Island Glass's grass: a thin white ground line with fine blades of varied height. */
+    private fun whiteGrass(c: Canvas, left: Float, right: Float, y: Float, d: Float) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xE6FFFFFF.toInt()
+        p.setShadowLayer(2 * d, 0f, 0.5f * d, 0x40000000)
+        c.drawRect(left, y, right, y + 1.4f * d, p)
+        var x = left + 1.5f * d
+        var i = 0
+        while (x < right - 1.5f * d) {
+            val r = Random(i * 17 + 3)
+            val blade = (1.2f + r.nextFloat() * 3.8f) * d
+            p.color = withAlpha(0xFFFFFFFF.toInt(), 0.5f + r.nextFloat() * 0.45f)
+            c.drawRect(x, y - blade, x + 1.1f * d, y, p)
+            x += (2.2f + r.nextFloat() * 1.8f) * d
             i++
         }
     }
@@ -291,6 +310,101 @@ object Art {
         val ground = h - pad + 2 * d
         grass(c, w * 0.6f, w - pad, ground, d, white = true)
         val size = min(h * 0.36f, w * 0.17f)
+        robot(c, w - pad - size * 2.05f, ground - size * 0.82f, size * 0.86f, mate, "idle", false)
+        robot(c, w - pad - size * 1.02f, ground - size * 0.9f, size, hero, data.mood)
+        return b
+    }
+
+    // ---- 4b. Island Glass, clock edition ------------------------------------
+    // The clock row itself is live text in the layout (widget_glass.xml);
+    // these draw its strokes and the Claude section under it. Column centres
+    // match the row: 16dp padding, four equal columns.
+
+    private fun columnX(w: Int, d: Float, i: Int): Float {
+        val pad = 10 * d // the row's padding in widget_glass.xml
+        return pad + (w - 2 * pad) * (i + 0.5f) / 4f
+    }
+
+    private fun strokePaint(d: Float, color: Int = 0xFFFFFFFF.toInt()) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color
+        strokeWidth = 2.4f * d
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.BUTT
+        setShadowLayer(3 * d, 0f, d * 0.5f, 0x40000000)
+    }
+
+    /** Above the row: a line across (filled to the battery level) with ticks down to each figure. */
+    fun glassTop(w: Int, h: Int, d: Float, battery: Int?): Bitmap {
+        val (b, c) = canvasFor(w, h)
+        val y = 3 * d
+        val x0 = columnX(w, d, 0) - 26 * d
+        val x1 = columnX(w, d, 3) + 22 * d
+        c.drawLine(x0, y, x1, y, strokePaint(d, 0x55FFFFFF))
+        val level = (battery ?: 100).coerceIn(0, 100)
+        c.drawLine(x0, y, x0 + (x1 - x0) * level / 100f, y, strokePaint(d, if (level <= 15) ORANGE else 0xFFFFFFFF.toInt()))
+        val p = strokePaint(d)
+        for (i in 0..3) {
+            val x = columnX(w, d, i)
+            c.drawLine(x, y, x, h.toFloat(), p)
+            if (i == 2) c.drawLine(x + 12 * d, y, x + 12 * d, h.toFloat(), p) // the clock's double stroke
+        }
+        return b
+    }
+
+    /** Below the row: ticks rising to the figures and the U under the temperature (orange while Claude needs you). */
+    fun glassBottom(w: Int, h: Int, d: Float, waiting: Boolean): Bitmap {
+        val (b, c) = canvasFor(w, h)
+        val p = strokePaint(d)
+        for (i in 0..2) {
+            val x = columnX(w, d, i)
+            c.drawLine(x, 0f, x, h - 6 * d, p)
+        }
+        val cx = columnX(w, d, 3)
+        val r = min(18 * d, h - 5 * d)
+        val u = Path().apply {
+            moveTo(cx - r, 0f)
+            lineTo(cx - r, h - 3 * d - r)
+            arcTo(RectF(cx - r, h - 3 * d - 2 * r, cx + r, h - 3 * d), 180f, -180f)
+            lineTo(cx + r, 0f)
+        }
+        c.drawPath(u, strokePaint(d, if (waiting) ORANGE else 0xFFFFFFFF.toInt()))
+        return b
+    }
+
+    /** The Claude section: state in thin capitals, the project, thin usage bars, robots on white grass. */
+    fun glassPanel(w: Int, h: Int, d: Float, data: WidgetData, hero: Int, mate: Int): Bitmap {
+        val (b, c) = canvasFor(w, h)
+        val white = 0xFFFFFFFF.toInt()
+        val soft = 0xCCFFFFFF.toInt()
+        val pad = 20 * d
+        val top = 10 * d
+        val label = when {
+            !data.paired -> "CLAUDE · NOT PAIRED"
+            !data.online -> "CLAUDE · OFFLINE"
+            data.sessionPct != null -> "CLAUDE · 5H ${data.sessionPct}% · WK ${data.weekPct ?: "–"}%"
+            else -> "CLAUDE · ${data.host.uppercase()}"
+        }
+        text(c, label, pad, top + 10 * d, 9.5f * d, soft, light, spacing = 0.26f, shadow = true, maxWidth = w - 2 * pad)
+        val word = Art.stateWord(data.mood).uppercase()
+        val big = min(26 * d, (w * 0.5f) / (word.length * 0.95f))
+        text(c, word, pad - d, top + 16 * d + big, big, if (data.mood == "waiting") ORANGE else white, thin, spacing = 0.14f, shadow = true)
+        val detail = when {
+            !data.paired -> "OPEN THE APP TO PAIR"
+            data.waiting > 0 -> "${data.waiting} WAITING FOR YOU"
+            data.sessions.isNotEmpty() -> data.sessions.first().first.uppercase() +
+                if (data.sessions.size > 1) "  +${data.sessions.size - 1}" else ""
+            else -> "NO ACTIVE SESSIONS"
+        }
+        // Usage is in the label above; a tall widget also gets thin bars.
+        val barY = top + 46 * d + big
+        text(c, detail, pad, top + 31 * d + big, 9.5f * d, soft, light, spacing = 0.24f, shadow = true, maxWidth = w * 0.56f)
+        if (barY + 18 * d < h) {
+            thinBar(c, "5H", data.sessionPct, pad, barY, w * 0.56f, d)
+            thinBar(c, "WK", data.weekPct, pad, barY + 13 * d, w * 0.56f, d)
+        }
+        val ground = h - 8 * d
+        grass(c, w * 0.6f, w - pad, ground, d, white = true)
+        val size = min(h * 0.42f, w * 0.15f)
         robot(c, w - pad - size * 2.05f, ground - size * 0.82f, size * 0.86f, mate, "idle", false)
         robot(c, w - pad - size * 1.02f, ground - size * 0.9f, size, hero, data.mood)
         return b

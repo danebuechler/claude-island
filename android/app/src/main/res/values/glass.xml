@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The clock's figures: thin, wide-spaced, white, with a soft shadow for photos. -->
+    <style name="GlassFigure">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:letterSpacing">0.14</item>
+        <item name="android:textSize">14sp</item>
+        <!-- Shrink to fit the column (the widget may be narrower than the old clock). -->
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">8sp</item>
+        <item name="android:autoSizeMaxTextSize">14sp</item>
+        <item name="android:autoSizeStepGranularity">0.5sp</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:shadowColor">#73000000</item>
+        <item name="android:shadowRadius">4</item>
+        <item name="android:shadowDy">1</item>
+    </style>
+</resources>

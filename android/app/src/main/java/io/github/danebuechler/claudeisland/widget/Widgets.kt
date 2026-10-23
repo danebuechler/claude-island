@@ -26,14 +26,19 @@ enum class Kind(val design: Pair<Int, Int>, val receiver: Class<out AppWidgetPro
     TEAM(340 to 190, TeamWidgetReceiver::class.java),
     STATUS(170 to 170, StatusWidgetReceiver::class.java),
     USAGE(300 to 140, UsageWidgetReceiver::class.java),
-    GLASS(340 to 180, GlassWidgetReceiver::class.java),
+    GLASS(340 to 200, GlassWidgetReceiver::class.java),
 }
 
 object IslandWidget {
     /** Redraw every Claude Island widget (after the data or settings changed). */
-    fun refreshAll(context: Context) {
+    fun refreshAll(context: Context) = refresh(context, Kind.entries)
+
+    /** Redraw just Island Glass (battery or temperature changed). */
+    fun refreshGlass(context: Context) = refresh(context, listOf(Kind.GLASS))
+
+    private fun refresh(context: Context, kinds: List<Kind>) {
         val mgr = AppWidgetManager.getInstance(context)
-        for (kind in Kind.entries) {
+        for (kind in kinds) {
             for (id in mgr.getAppWidgetIds(ComponentName(context, kind.receiver))) render(context, mgr, id, kind)
         }
     }
@@ -56,24 +61,48 @@ object IslandWidget {
         val density = context.resources.displayMetrics.density.coerceAtMost(2.75f)
         val w = (wdp * density).toInt().coerceIn(1, 1800)
         val h = (hdp * density).toInt().coerceIn(1, 1800)
+        val open = openApp(context, kind)
+        if (kind == Kind.GLASS) {
+            mgr.updateAppWidget(id, glass(context, w, (hdp * density).toInt(), density, data, hero, mate, open))
+            return
+        }
         val bitmap: Bitmap = when (kind) {
             Kind.TEAM -> Art.team(w, h, density, data, hero, mate)
             Kind.STATUS -> Art.status(w, h, density, data, hero, mate)
             Kind.USAGE -> Art.usage(w, h, density, data)
             Kind.GLASS -> Art.glass(w, h, density, data, hero, mate)
         }
-        val open = PendingIntent.getActivity(
-            context, kind.ordinal,
-            Intent(context, MainActivity::class.java).setData(Uri.parse("claudeisland://open/home"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         val views = RemoteViews(context.packageName, R.layout.widget_image).apply {
             setImageViewBitmap(R.id.widget_image, bitmap)
             setContentDescription(R.id.widget_image, describe(kind, data))
             setOnClickPendingIntent(R.id.widget_root, open)
         }
         mgr.updateAppWidget(id, views)
+    }
+
+    private fun openApp(context: Context, kind: Kind) = PendingIntent.getActivity(
+        context, kind.ordinal,
+        Intent(context, MainActivity::class.java).setData(Uri.parse("claudeisland://open/home"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** Island Glass, clock edition: live time and date, battery, temperature, Claude. */
+    private fun glass(context: Context, w: Int, h: Int, density: Float, data: WidgetData, hero: Int, mate: Int, open: PendingIntent): RemoteViews {
+        val battery = Weather.battery(context)
+        val temp = Weather.label(context)
+        // The strokes and row take 90dp (see widget_glass.xml); the Claude section gets the rest.
+        val strip = (24 * density).toInt()
+        val panelH = (h - (90 * density).toInt()).coerceAtLeast((60 * density).toInt())
+        return RemoteViews(context.packageName, R.layout.widget_glass).apply {
+            setImageViewBitmap(R.id.glass_top, Art.glassTop(w, strip, density, battery))
+            setImageViewBitmap(R.id.glass_bottom, Art.glassBottom(w, strip, density, data.mood == "waiting"))
+            setImageViewBitmap(R.id.glass_panel, Art.glassPanel(w, panelH, density, data, hero, mate))
+            setTextViewText(R.id.glass_battery, battery?.let { "$it%" } ?: "–")
+            setTextViewText(R.id.glass_temp, temp ?: "–")
+            setContentDescription(R.id.glass_panel, describe(Kind.GLASS, data))
+            setOnClickPendingIntent(R.id.widget_root, open)
+        }
     }
 
     private fun describe(kind: Kind, d: WidgetData): String {

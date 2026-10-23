@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Island Glass, clock edition. Time and date are live TextClocks (they tick
+  without the app); battery and temperature are set by the app. The strokes
+  and the Claude section are pictures drawn to the widget's width.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/glass_frame"
+    android:paddingTop="10dp"
+    android:paddingBottom="6dp">
+
+    <ImageView
+        android:id="@+id/glass_top"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="26dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp"
+        android:gravity="center_vertical">
+
+        <TextClock
+            android:id="@+id/glass_time"
+            style="@style/GlassFigure"
+            android:format12Hour="h:mm"
+            android:format24Hour="H:mm" />
+
+        <TextClock
+            android:id="@+id/glass_date"
+            style="@style/GlassFigure"
+            android:format12Hour="MMM d"
+            android:format24Hour="MMM d"
+            android:textAllCaps="true" />
+
+        <TextView
+            android:id="@+id/glass_battery"
+            style="@style/GlassFigure" />
+
+        <TextView
+            android:id="@+id/glass_temp"
+            style="@style/GlassFigure" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/glass_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no" />
+
+    <ImageView
+        android:id="@+id/glass_panel"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:scaleType="fitCenter" />
+</LinearLayout>

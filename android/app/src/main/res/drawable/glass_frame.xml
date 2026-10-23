@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Island Glass: a clear tile with a thin white frame, like the home screen's white gutters. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="26dp" />
+    <solid android:color="#30000000" />
+    <stroke android:width="1.5dp" android:color="#E6FFFFFF" />
+</shape>
