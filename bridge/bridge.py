@@ -23,6 +23,7 @@ $XDG_RUNTIME_DIR/claude-island/bridge/ (status.json, pair.png, cmd/).
 Standard library only.
 """
 
+import base64
 import glob
 import hashlib
 import hmac
@@ -115,6 +116,7 @@ class Devices:
         data = read_json(DEVICES_FILE, {}) or {}
         self.devices = data.get('devices', [])
         self.pairing = None  # {'hash', 'expires'}
+        self.saved_at = 0.0
         self.failures = {}   # address -> times of failed tries, for rate limiting
 
     def save(self):
@@ -149,7 +151,8 @@ class Devices:
             self.pairing = None  # one use
             token = secrets.token_urlsafe(32)
             dev = {'id': secrets.token_hex(4), 'name': str(name)[:40] or 'Phone',
-                   'hash': sha(token), 'created': int(time.time()), 'lastSeen': int(time.time())}
+                   'hash': sha(token), 'created': int(time.time()), 'lastSeen': int(time.time()),
+                   'relay': new_relay()}
             self.devices.append(dev)
             self.save()
             return dev, token
@@ -161,14 +164,29 @@ class Devices:
         with self.lock:
             for d in self.devices:
                 if hmac.compare_digest(d['hash'], h):
-                    now = int(time.time())
-                    if now - d.get('lastSeen', 0) > 30:
-                        d['lastSeen'] = now
+                    d['lastSeen'] = int(time.time())
+                    # Save at most twice a minute (a connected phone asks every few seconds).
+                    if time.time() - self.saved_at > 30:
+                        self.saved_at = time.time()
                         self.save()
-                    else:
-                        d['lastSeen'] = now
+                        write_status()
                     return d
         return None
+
+    def relay_for(self, dev_id):
+        """This phone's address-update board (made for phones paired before it existed)."""
+        with self.lock:
+            for d in self.devices:
+                if d['id'] == dev_id:
+                    if not d.get('relay'):
+                        d['relay'] = new_relay()
+                        self.save()
+                    return d['relay']
+        return None
+
+    def relays(self):
+        with self.lock:
+            return [d['relay'] for d in self.devices if d.get('relay')]
 
     def remove(self, dev_id):
         with self.lock:
@@ -711,6 +729,62 @@ def watcher():
 
 
 # ---------------------------------------------------------------------------
+# Address updates: a quick tunnel gets a new address whenever it starts.
+# The new address is published, encrypted, to each paired phone's own board
+# on ntfy.sh (a free public notification relay). Each phone has its own
+# random 128-bit board name and 256-bit key, handed over only through the
+# tunnel when it pairs. Messages are AES-256-GCM encrypted and authenticated
+# (with the board name as associated data) and carry the time, so ntfy.sh
+# and anyone who finds the board see only ciphertext, can't forge an
+# address, and old messages can't be replayed as new. The address alone
+# lets nobody in: every request still needs the phone's token.
+
+RELAY = 'https://ntfy.sh'
+REPUBLISH_S = 6 * 3600  # ntfy.sh keeps messages for about 12 hours
+
+
+def new_relay():
+    return {'topic': 'ci-' + secrets.token_hex(16), 'key': base64.b64encode(secrets.token_bytes(32)).decode()}
+
+
+def seal(relay, url):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    nonce = secrets.token_bytes(12)
+    plain = json.dumps({'url': url, 't': int(time.time() * 1000)}).encode()
+    box = AESGCM(base64.b64decode(relay['key'])).encrypt(nonce, plain, relay['topic'].encode())
+    return 'v1.' + base64.b64encode(nonce + box).decode()
+
+
+def publish(url):
+    ok = True
+    for relay in devices.relays():
+        try:
+            req = urllib.request.Request(f'{RELAY}/{relay["topic"]}', data=seal(relay, url).encode(),
+                                         method='POST', headers={'User-Agent': 'claude-island-bridge'})
+            urllib.request.urlopen(req, timeout=20).close()
+        except Exception as e:
+            log('relay:', type(e).__name__)
+            ok = False
+    return ok
+
+
+def publisher():
+    sent, at, delay = None, 0.0, 30
+    while True:
+        url = tunnel['url']
+        due = url and devices.devices and (url != sent or time.time() - at > REPUBLISH_S)
+        if due:
+            if publish(url):
+                sent, at, delay = url, time.time(), 30
+                log('address published')
+            else:
+                time.sleep(delay)
+                delay = min(delay * 2, 900)
+                continue
+        time.sleep(2)
+
+
+# ---------------------------------------------------------------------------
 # HTTP API
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -759,7 +833,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(url.query)
         if url.path == '/v1/hello':
             return self._send(200, {'app': 'claude-island', 'version': VERSION})
-        if not self._auth():
+        dev = self._auth()
+        if not dev:
             return
         if url.path == '/v1/state':
             return self._send(200, {'version': _version[0], 'host': os.uname().nodename, **snapshot()})
@@ -778,6 +853,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._send(404, {'error': 'That change is gone.'})
         if url.path == '/v1/week':
             return self._send(200, week_stats())
+        if url.path == '/v1/relay':
+            relay = devices.relay_for(dev['id'])
+            if tunnel['url']:  # so the board has the current address right away
+                threading.Thread(target=publish, args=(tunnel['url'],), daemon=True).start()
+            return self._send(200, relay)
         if url.path == '/v1/chat':
             return self._send(200, chat.public())
         self._send(404, {'error': 'Not found'})
@@ -802,7 +882,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except OSError:
                 pass
             write_status()
-            return self._send(200, {'token': token, 'id': dev['id'], 'host': os.uname().nodename})
+            return self._send(200, {'token': token, 'id': dev['id'], 'host': os.uname().nodename,
+                                    'relay': dev['relay']})
         dev = self._auth()
         if not dev:
             return
@@ -968,7 +1049,7 @@ def main():
     chat = Chat()
     server = Server(('127.0.0.1', PORT), Handler)
     write_status()
-    for target in (watcher, commands):
+    for target in (watcher, commands, publisher):
         threading.Thread(target=target, daemon=True).start()
     if os.environ.get('CLAUDE_ISLAND_NO_TUNNEL') != '1':
         threading.Thread(target=run_tunnel, daemon=True).start()

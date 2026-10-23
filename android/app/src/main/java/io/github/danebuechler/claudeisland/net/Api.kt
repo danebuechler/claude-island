@@ -64,11 +64,12 @@ class Api(private val base: String, private val token: String?) {
     fun clearChat() { call("POST", "/v1/chat/clear", JSONObject()) }
     fun unpair() { call("POST", "/v1/unpair", JSONObject()) }
 
+    /** This phone's address-update board: (topic, key). */
+    fun relay(): Pair<String, String> = call("GET", "/v1/relay").let { Pair(it.getString("topic"), it.getString("key")) }
+
     companion object {
         /** Exchange the one-time secret from the QR code for this phone's token. */
-        fun pair(url: String, secret: String, name: String): Pair<String, String> {
-            val o = Api(url, null).call("POST", "/v1/pair", JSONObject().put("secret", secret).put("name", name))
-            return Pair(o.getString("token"), o.optString("host"))
-        }
+        fun pair(url: String, secret: String, name: String): JSONObject =
+            Api(url, null).call("POST", "/v1/pair", JSONObject().put("secret", secret).put("name", name))
     }
 }

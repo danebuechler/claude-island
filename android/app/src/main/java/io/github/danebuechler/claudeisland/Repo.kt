@@ -5,6 +5,7 @@ import android.os.Build
 import io.github.danebuechler.claudeisland.net.Api
 import io.github.danebuechler.claudeisland.net.ApiException
 import io.github.danebuechler.claudeisland.net.ChatMessage
+import io.github.danebuechler.claudeisland.net.Relay
 import io.github.danebuechler.claudeisland.net.Secrets
 import io.github.danebuechler.claudeisland.net.Snapshot
 import io.github.danebuechler.claudeisland.net.Week
@@ -87,6 +88,7 @@ object Repo {
                 var snap = api.state()
                 publish(snap)
                 backoff = 2000L
+                ensureRelay(api, p)
                 refreshChat(api)
                 while (true) {
                     val v = api.waitForChange(snap.version)
@@ -102,10 +104,13 @@ object Repo {
                     flow.update { it.copy(link = Link.OFFLINE, problem = "This phone isn't paired any more. Pair it again from Claude Island on your computer.") }
                     delay(60000)
                 } else {
+                    // Cloudflare answers 530 for a tunnel that's gone: look for the new address.
+                    if (e.code in setOf(502, 503, 530) && followRelay(p)) continue
                     offline(e.message)
                     delay(backoff)
                 }
             } catch (e: IOException) {
+                if (followRelay(p)) continue
                 offline(null)
                 delay(backoff)
                 backoff = (backoff * 2).coerceAtMost(30000L)
@@ -113,11 +118,41 @@ object Repo {
         }
     }
 
+    private var relayCheckedAt = 0L
+
+    /**
+     * The laptop's tunnel restarted with a new address? Read it from this
+     * phone's encrypted board and switch to it. True if the address changed.
+     */
+    private fun followRelay(p: Secrets.Pairing): Boolean {
+        val topic = p.relayTopic ?: return false
+        val key = p.relayKey ?: return false
+        if (System.currentTimeMillis() - relayCheckedAt < 15000) return false
+        relayCheckedAt = System.currentTimeMillis()
+        val (url, t) = runCatching { Relay.latest(topic, key, p.addressTime) }.getOrNull() ?: return false
+        val moved = url != p.url
+        val updated = p.copy(url = url, addressTime = t)
+        Secrets.save(app, updated)
+        flow.update { it.copy(pairing = updated, link = if (moved) Link.CONNECTING else it.link) }
+        if (moved) relayCheckedAt = 0
+        return moved
+    }
+
+    /** Phones paired before address updates existed get their board now. */
+    private fun ensureRelay(api: Api, p: Secrets.Pairing) {
+        if (p.relayTopic != null && p.relayKey != null) return
+        runCatching { api.relay() }.onSuccess { (topic, key) ->
+            val updated = p.copy(relayTopic = topic, relayKey = key)
+            Secrets.save(app, updated)
+            flow.update { it.copy(pairing = updated) }
+        }
+    }
+
     private fun offline(message: String?) {
         flow.update {
             it.copy(
                 link = Link.OFFLINE,
-                problem = message ?: "Can't reach ${it.pairing?.host ?: "your computer"}. If it restarted, open Claude Island there and pair again.",
+                problem = message ?: "Can't reach ${it.pairing?.host ?: "your computer"}. It may be asleep or offline; this reconnects by itself.",
             )
         }
     }
@@ -173,8 +208,13 @@ object Repo {
             require(url.startsWith("https://") || url.startsWith("http://127.0.0.1") || url.startsWith("http://10.0.2.2")) {
                 "That pairing link isn't from Claude Island."
             }
-            val (token, host) = Api.pair(url, secret, "${Build.MANUFACTURER} ${Build.MODEL}".trim())
-            val p = Secrets.Pairing(url, token, host.ifEmpty { "your computer" })
+            val o = Api.pair(url, secret, "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+            val relay = o.optJSONObject("relay")
+            val p = Secrets.Pairing(
+                url, o.getString("token"), o.optString("host").ifEmpty { "your computer" },
+                relayTopic = relay?.optString("topic"), relayKey = relay?.optString("key"),
+                addressTime = System.currentTimeMillis(),
+            )
             Secrets.save(app, p)
             flow.value = UiState(link = Link.CONNECTING, pairing = p)
             weekAt = 0
