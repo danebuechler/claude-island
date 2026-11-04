@@ -9,8 +9,6 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.BatteryManager
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -88,16 +86,10 @@ object Weather {
         if (!force && System.currentTimeMillis() - p.getLong("at", 0) < STALE_MS) return false
         val unit = if (fahrenheit(context)) "fahrenheit" else "celsius"
         return runCatching {
-            val conn = URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m&temperature_unit=$unit")
-                .openConnection() as HttpURLConnection
-            val text = try {
-                conn.connectTimeout = 10000
-                conn.readTimeout = 15000
-                if (conn.responseCode != 200) return false
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                conn.disconnect()
-            }
+            val r = io.github.danebuechler.claudeisland.net.Http.request(
+                "GET", "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m&temperature_unit=$unit")
+            if (r.code != 200) return false
+            val text = r.body
             val t = JSONObject(text).getJSONObject("current").getDouble("temperature_2m").toFloat()
             val old = p.getFloat("temp", Float.NaN)
             p.edit().putFloat("temp", t).putLong("at", System.currentTimeMillis()).apply()

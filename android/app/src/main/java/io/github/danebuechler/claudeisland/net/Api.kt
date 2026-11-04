@@ -3,8 +3,6 @@ package io.github.danebuechler.claudeisland.net
 import android.net.Uri
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 class ApiException(val code: Int, message: String) : IOException(message)
 
@@ -12,32 +10,17 @@ class ApiException(val code: Int, message: String) : IOException(message)
 class Api(private val base: String, private val token: String?) {
 
     private fun call(method: String, path: String, body: JSONObject? = null, timeoutMs: Int = 15000): JSONObject {
-        val conn = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = method
-            conn.connectTimeout = 10000
-            conn.readTimeout = timeoutMs
-            conn.instanceFollowRedirects = false
-            conn.setRequestProperty("Accept", "application/json")
-            token?.let { conn.setRequestProperty("Authorization", "Bearer $it") }
-            if (body != null) {
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.outputStream.use { it.write(body.toString().toByteArray()) }
-            }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
-            val json = try { JSONObject(text) } catch (e: Exception) { JSONObject() }
-            if (code !in 200..299) {
-                throw ApiException(code, json.optString("error").ifEmpty {
-                    if (code in 500..599) "Your computer isn't answering (HTTP $code)." else "HTTP $code"
-                })
-            }
-            return json
-        } finally {
-            conn.disconnect()
+        val headers = mutableMapOf("Accept" to "application/json")
+        token?.let { headers["Authorization"] = "Bearer $it" }
+        if (body != null) headers["Content-Type"] = "application/json"
+        val r = Http.request(method, base.trimEnd('/') + path, headers, body?.toString()?.toByteArray(), timeoutMs)
+        val json = try { JSONObject(r.body) } catch (e: Exception) { JSONObject() }
+        if (r.code !in 200..299) {
+            throw ApiException(r.code, json.optString("error").ifEmpty {
+                if (r.code in 500..599) "Your computer isn't answering (HTTP ${r.code})." else "HTTP ${r.code}"
+            })
         }
+        return json
     }
 
     fun state() = parseSnapshot(call("GET", "/v1/state"))

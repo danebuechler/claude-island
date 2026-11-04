@@ -112,7 +112,7 @@ def sha(s):
 
 class Devices:
     def __init__(self):
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()  # re-entrant: save() runs under it
         data = read_json(DEVICES_FILE, {}) or {}
         self.devices = data.get('devices', [])
         self.pairing = None  # {'hash', 'expires'}
@@ -166,12 +166,18 @@ class Devices:
                 if hmac.compare_digest(d['hash'], h):
                     d['lastSeen'] = int(time.time())
                     # Save at most twice a minute (a connected phone asks every few seconds).
-                    if time.time() - self.saved_at > 30:
+                    due = time.time() - self.saved_at > 30
+                    if due:
                         self.saved_at = time.time()
                         self.save()
-                        write_status()
-                    return d
-        return None
+                    found = d
+                    break
+            else:
+                return None
+        # Outside the lock: write_status() takes it again (it must not be held here).
+        if due:
+            write_status()
+        return found
 
     def relay_for(self, dev_id):
         """This phone's address-update board (made for phones paired before it existed)."""
@@ -876,6 +882,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 devices.fail(self._addr())
                 return self._send(403, {'error': 'This code has expired or was used. Make a new one in Claude Island.'})
             dev, token = res
+            # Fill the new phone's address board right away (not only when the
+            # tunnel next moves), so it can always find this computer.
+            if tunnel['url']:
+                threading.Thread(target=publish, args=(tunnel['url'],), daemon=True).start()
             _pair['secret'] = None  # used: the QR code goes away
             try:
                 os.unlink(os.path.join(STATE_DIR, 'pair.png'))
@@ -925,6 +935,29 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 tunnel = {'url': None, 'proc': None, 'error': None}
 
 
+def confirm_tunnel(url, proc):
+    """Wait until url reaches this bridge over the internet, then use it."""
+    deadline = time.time() + 90
+    while time.time() < deadline and proc.poll() is None:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(
+                    f'{url}/v1/hello', headers={'User-Agent': 'claude-island-bridge'}), timeout=8) as r:
+                if json.load(r).get('app') == 'claude-island':
+                    break
+        except Exception:
+            pass
+        time.sleep(2)
+    else:
+        log('tunnel address never answered; using it anyway')
+    if proc.poll() is not None or tunnel.get('checking') != url:
+        return
+    # A few more seconds for Cloudflare's other edges to catch up.
+    time.sleep(4)
+    tunnel['url'], tunnel['error'], tunnel['checking'] = url, None, None
+    log('tunnel up')
+    write_status()
+
+
 def tunnel_needed():
     # Only open to the internet while a phone is paired or a code is showing.
     return bool(devices.devices) or bool(_pair['secret'] and time.time() < _pair['expires'])
@@ -956,11 +989,16 @@ def run_tunnel():
         threading.Thread(target=close_when_unneeded, daemon=True).start()
         for line in p.stderr:
             m = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', line)
-            if m and tunnel['url'] != m.group(0):
-                tunnel['url'], tunnel['error'] = m.group(0), None
-                delay = 5
-                log('tunnel up')
+            if m and tunnel['url'] != m.group(0) and tunnel.get('checking') != m.group(0):
+                # A brand-new quick-tunnel address takes a few seconds to work
+                # everywhere; a phone that looks it up too early gets "no such
+                # host" (and its resolver remembers that). Only publish the
+                # address, and show the pairing QR, once it really answers.
+                tunnel['checking'] = m.group(0)
+                tunnel['error'] = 'Opening the tunnel…'
                 write_status()
+                threading.Thread(target=confirm_tunnel, args=(m.group(0), p), daemon=True).start()
+                delay = 5
         p.wait()
         tunnel['proc'] = None
         if not tunnel_needed():

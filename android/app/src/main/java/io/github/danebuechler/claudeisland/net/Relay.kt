@@ -2,8 +2,6 @@ package io.github.danebuechler.claudeisland.net
 
 import android.util.Base64
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -22,15 +20,9 @@ object Relay {
     /** The newest address posted after [after] (ms), or null. Blocking. */
     fun latest(topic: String, key: String, after: Long): Pair<String, Long>? {
         require(Regex("^ci-[0-9a-f]{32}$").matches(topic))
-        val conn = URL("$BASE/$topic/json?poll=1&since=all").openConnection() as HttpURLConnection
-        val text = try {
-            conn.connectTimeout = 10000
-            conn.readTimeout = 15000
-            if (conn.responseCode != 200) return null
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
+        val r = Http.request("GET", "$BASE/$topic/json?poll=1&since=all")
+        if (r.code != 200) return null
+        val text = r.body
         var best: Pair<String, Long>? = null
         for (line in text.lineSequence()) {
             val msg = runCatching { JSONObject(line) }.getOrNull() ?: continue

@@ -105,12 +105,14 @@ object Repo {
                     flow.update { it.copy(link = Link.OFFLINE, problem = "This phone isn't paired any more. Pair it again from Claude Island on your computer.") }
                     delay(60000)
                 } else {
+                    android.util.Log.w("ClaudeIsland", "laptop answered HTTP ${e.code}: ${e.message}")
                     // Cloudflare answers 530 for a tunnel that's gone: look for the new address.
                     if (e.code in setOf(502, 503, 530) && followRelay(p)) continue
                     offline(e.message)
                     delay(backoff)
                 }
             } catch (e: IOException) {
+                android.util.Log.w("ClaudeIsland", "can't reach the laptop: ${e.javaClass.simpleName}: ${e.message}")
                 if (followRelay(p)) continue
                 offline(null)
                 delay(backoff)
@@ -222,7 +224,26 @@ object Repo {
             require(url.startsWith("https://") || url.startsWith("http://127.0.0.1") || url.startsWith("http://10.0.2.2")) {
                 "That pairing link isn't from Claude Island."
             }
-            val o = Api.pair(url, secret, "${Build.MANUFACTURER} ${Build.MODEL}".trim())
+            // A new tunnel address can take a few seconds to exist everywhere:
+            // keep trying "host not found" and "tunnel not ready" for ~30 s.
+            val name = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+            var attempt = 0
+            var o: org.json.JSONObject
+            while (true) {
+                try {
+                    o = Api.pair(url, secret, name)
+                    break
+                } catch (e: Exception) {
+                    val settling = e is java.net.UnknownHostException || e is java.net.ConnectException ||
+                        e is java.net.SocketTimeoutException || (e is ApiException && e.code in setOf(502, 503, 530))
+                    if (!settling || ++attempt >= 10) {
+                        if (e is java.net.UnknownHostException)
+                            throw IOException("Couldn't find your computer's tunnel. Check the phone is online, then make a new code in Claude Island and scan it again.")
+                        throw e
+                    }
+                    Thread.sleep(3000)
+                }
+            }
             val relay = o.optJSONObject("relay")
             val p = Secrets.Pairing(
                 url, o.getString("token"), o.optString("host").ifEmpty { "your computer" },
