@@ -7,6 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {ClaudeIsland} from './island.js';
+import {setWinter} from './banner.js';
 import {StatusWatcher} from './status.js';
 import {IslandPanel} from './panel.js';
 import {ClaudeRunner} from './ask.js';
@@ -27,6 +28,14 @@ export default class ClaudeIslandExtension extends Extension {
         this._status = new StatusWatcher((state, prev) => this._island.setStatus(state, prev));
 
         this._settings = this.getSettings();
+        // The holiday look (snow, lights, Santa hats): on until turned off.
+        const holiday = () => {
+            const on = this._settings.get_boolean('holiday');
+            setWinter(on);
+            this._island.setHoliday(on);
+        };
+        holiday();
+        this._settings.connectObject('changed::holiday', holiday, this);
         // Claude's permission requests (from any session) wait here for the dropdown.
         this._approvals = new ApprovalBroker();
         this._runner = new ClaudeRunner(GLib.build_filenamev([this.path, 'permission-hook.sh']), this._approvals);
@@ -88,6 +97,7 @@ export default class ClaudeIslandExtension extends Extension {
         this._approvals = null;
         this._media?.destroy();
         this._media = null;
+        this._settings?.disconnectObject(this);
         this._settings = null;
         this._status?.destroy();
         this._status = null;

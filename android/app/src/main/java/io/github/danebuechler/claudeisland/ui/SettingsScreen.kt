@@ -150,6 +150,7 @@ fun SettingsScreen(ui: UiState, s: Settings, modifier: Modifier = Modifier) {
                     }
                 }
             }
+            Toggle("Holiday look", "Snow and Santa hats on all the widgets", s.holiday) { v -> set { it.copy(holiday = v) } }
             Text("Time and date tick live; battery and Claude update as they change while Stay connected is on.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp))

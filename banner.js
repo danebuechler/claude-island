@@ -20,6 +20,19 @@ const GRASS = [[0.24, 0.48, 0.25], [0.31, 0.60, 0.29], [0.40, 0.72, 0.35]];
 const GROUND = [0.18, 0.37, 0.20];
 const PETALS = [[0.95, 0.55, 0.69], [0.96, 0.84, 0.28], [0.95, 0.95, 0.95], [0.71, 0.61, 0.95]];
 const CELL = 2;
+
+// Winter (the holiday look): snow on the ground, pines, falling snow.
+let winter = true;
+const SNOW = [0.86, 0.90, 0.96];
+const SNOW_TOP = [0.97, 0.98, 1.0];
+const PINE = [0.12, 0.36, 0.22];
+const PINE_LIGHT = [0.18, 0.46, 0.28];
+const BULBS = [[0.95, 0.25, 0.25], [0.30, 0.85, 0.40], [1.0, 0.82, 0.25], [0.35, 0.60, 1.0]];
+
+/** Turn the holiday look on or off (repaints on the next draw). */
+export function setWinter(on) {
+    winter = on;
+}
 const RADIUS = 10;   // matches the card's corner radius (minus its border)
 
 function hash(i, salt = 0) {
@@ -52,7 +65,45 @@ function roundedClip(cr, w, h, top) {
     cr.clip();
 }
 
+function paintSnowGround(cr, w, groundY, h, salt, trees) {
+    rect(cr, 0, groundY, w, h - groundY, SNOW);
+    rect(cr, 0, groundY, w, 1, SNOW_TOP);
+    for (let c = 0; c * CELL < w; c += 3) {
+        if (hash(c, 31 + salt) > 0.55)
+            rect(cr, c * CELL, groundY - CELL, CELL * (2 + Math.floor(hash(c, 32 + salt) * 4)), CELL, SNOW_TOP);
+        else if (hash(c, 33 + salt) > 0.8)
+            rect(cr, c * CELL, groundY - CELL * 2, CELL, CELL * 2, GRASS[1]); // a frosted blade
+    }
+    for (let i = 0; trees && i < Math.floor(w / 46); i++) {
+        const x = Math.round((14 + hash(i, 20 + salt) * (w - 28)) / CELL) * CELL;
+        const tiers = 4 + Math.floor(hash(i, 22 + salt) * 2);
+        for (let k = 0; k < tiers; k++) {
+            const half = Math.floor((tiers - k) / 2);
+            rect(cr, x - half * CELL, groundY - CELL * (k + 2), (half * 2 + 1) * CELL, CELL, k % 2 ? PINE_LIGHT : PINE);
+        }
+        rect(cr, x, groundY - CELL, CELL, CELL, [0.36, 0.24, 0.15]);
+        rect(cr, x, groundY - CELL * (tiers + 2), CELL, CELL, SNOW_TOP);
+        rect(cr, x - CELL, groundY - CELL * 3, 1, 1, BULBS[Math.floor(hash(i, 23 + salt) * BULBS.length)]);
+    }
+}
+
+// Snow falling across the banner: worked out from the time, so nothing to keep.
+function paintSnowfall(cr, w, groundY, t) {
+    const n = Math.floor(w / 14);
+    for (let i = 0; i < n; i++) {
+        const big = hash(i, 41) > 0.75;
+        const v = big ? 9 : 5 + hash(i, 42) * 3;
+        const y = ((hash(i, 43) * groundY + t * v) % (groundY + 4)) - 2;
+        const x = hash(i, 44) * w + Math.sin(t * (0.6 + hash(i, 45)) + i) * 3;
+        rect(cr, x, y, big ? 2 : 1, big ? 2 : 1, [1, 1, 1], big ? 0.95 : 0.7);
+    }
+}
+
 function paintGrass(cr, w, groundY, h, salt, flowers = true) {
+    if (winter) {
+        paintSnowGround(cr, w, groundY, h, salt, flowers);
+        return;
+    }
     rect(cr, 0, groundY, w, h - groundY, GROUND);
     rect(cr, 0, groundY, w, 1, [0.25, 0.48, 0.25]);
     for (let c = 0; c * CELL < w; c++) {
@@ -125,7 +176,7 @@ class MeadowBanner extends St.Widget {
 
     get _animating() {
         const waving = this._waveFrom >= 0 && this._now() - this._waveFrom < 1.4;
-        return waving || this._mode === 'working';
+        return waving || this._mode === 'working' || winter; // winter: the snow falls
     }
 
     _sync() {
@@ -175,6 +226,8 @@ class MeadowBanner extends St.Widget {
         for (let x = 0; x < w; x += CELL) {
             const hy = groundY - 6 - Math.round((Math.sin(x / 37) + Math.sin(x / 13 + 1)) * 2.2);
             rect(cr, x, hy, CELL, groundY - hy, [0.10, 0.20, 0.14]);
+            if (winter)
+                rect(cr, x, hy, CELL, CELL, [0.80, 0.85, 0.93]);   // snow on the hills
         }
         paintGrass(cr, w, groundY, h, 0);
 
@@ -190,7 +243,7 @@ class MeadowBanner extends St.Widget {
             cr.setAntialias(Cairo.Antialias.DEFAULT);
             cr.translate(x - size / 2, top);
             cr.scale(s, s);
-            paintRobot(cr, {t, glow: false, body, santa: true, ...opts});
+            paintRobot(cr, {t, glow: false, body, santa: winter, ...opts});
             cr.restore();
         };
         draw(25, LAVENDER, {mode: happy ? 'done' : 'idle', look: 1.2});
@@ -200,6 +253,8 @@ class MeadowBanner extends St.Widget {
             wave: working ? -1 : wave,
             t: working || wave >= 0 ? t : 0,
         });
+        if (winter)
+            paintSnowfall(cr, w, groundY, t);
         cr.$dispose();
     }
 });

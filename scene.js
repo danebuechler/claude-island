@@ -36,6 +36,8 @@ import {paintRobot, ROBOT_ORANGE} from './robot.js';
 const TICK_MOVE = 1 / 30;
 const TICK_ANIM = 1 / 6;
 const TICK_SING = 1 / 8;     // singing mouths and notes
+const TICK_SNOW = 1 / 3;     // falling snow (pixel flakes move 1-3 px a step)
+const TWINKLE_EVERY = 0.6;   // s between the Christmas lights' changes
 const SWAY_EVERY = 6;
 const CELL = 2;
 const ROBOT = 22;
@@ -71,6 +73,14 @@ const TRUCK_SHADE = [0.76, 0.78, 0.82];
 const GLASS = [0.17, 0.24, 0.34];
 const TIRE = [0.10, 0.10, 0.12];
 const FLAG_BLUE = [0.30, 0.60, 1.0];
+// Winter (the holiday look): snow, pine trees, Christmas lights.
+const SNOW = [0.86, 0.90, 0.96];
+const SNOW_TOP = [0.97, 0.98, 1.0];
+const SNOW_SHADE = [0.72, 0.78, 0.88];
+const PINE = [0.12, 0.36, 0.22];
+const PINE_LIGHT = [0.18, 0.46, 0.28];
+const TRUNK = [0.36, 0.24, 0.15];
+const BULBS = [[0.95, 0.25, 0.25], [0.30, 0.85, 0.40], [1.0, 0.82, 0.25], [0.35, 0.60, 1.0], [1.0, 0.55, 0.20]];
 const PETALS = [
     [0.95, 0.55, 0.69], [0.96, 0.84, 0.28], [0.95, 0.95, 0.95],
     [0.71, 0.61, 0.95], [0.91, 0.51, 0.42],
@@ -268,6 +278,16 @@ class TopBarScene extends St.Widget {
         this._items = layer(cr => this._paintDeskItems(cr));
         this._carrySprite = layer(cr => this._paintCarry(cr), {opacity: 0});
         this._bang = layer(cr => this._paintBang(cr), {opacity: 0});
+        // Winter: Christmas lights on the house, and snow falling in front.
+        this._holiday = true;
+        this._lights = layer((cr, w, h) => this._paintLights(cr, w, h));
+        // Each flake is its own tiny actor, moved by translation: only the
+        // pixels it touches are redrawn (a full-width snow layer repainted
+        // every frame cost about 5% CPU).
+        this._snow = new St.Widget({layout_manager: new Clutter.FixedLayout()});
+        this._flakes = [];
+        this._twinkle = 0;
+        this._nextTwinkle = 0;
 
         // Mail: the mailman (a robot in postal blue), his truck, the mailbox
         // and its flag.
@@ -279,12 +299,12 @@ class TopBarScene extends St.Widget {
         this._flag.set_pivot_point(9 / FLAG, 13 / FLAG);
         this._flag.rotation_angle_z = 90;
 
-        const order = [this._bg, this._mountain, this._marks, this._mate.sprite, this._hero.sprite,
+        const order = [this._bg, this._mountain, this._lights, this._marks, this._mate.sprite, this._hero.sprite,
             this._furniture, this._front, this._screen, this._kitchenFx, this._items,
             this._carrySprite, this._bang];
         for (const c of this._chars)
             order.push(c.mound, c.spray, c.heart);
-        order.push(this._postman.sprite, this._truck, this._mailbox, this._flag);
+        order.push(this._postman.sprite, this._truck, this._mailbox, this._flag, this._snow);
         for (const a of order)
             this.add_child(a);
 
@@ -312,7 +332,8 @@ class TopBarScene extends St.Widget {
         this._robotTop = this._groundY - 17;
         for (const a of [this._bg, this._front])
             a.allocate(box(0, 0, w, h));
-        for (const a of [this._mountain, this._marks, this._furniture])
+        this._snow.allocate(box(0, 0, w, h));
+        for (const a of [this._mountain, this._lights, this._marks, this._furniture])
             a.allocate(box(0, 0, MOUNTAIN_W, h));
         for (const c of this._chars) {
             c.sprite.allocate(box(0, this._robotTop, ROBOT, ROBOT));
@@ -339,6 +360,24 @@ class TopBarScene extends St.Widget {
             this._h = h;
             this._relayoutScene();
         }
+    }
+
+    /** The holiday look on or off: snow, falling snow, pine trees, Christmas lights. */
+    setHoliday(on) {
+        if (on === this._holiday)
+            return;
+        this._holiday = on;
+        this._clearFlakes();
+        for (const c of this._chars)
+            c.sprite.queue_repaint();   // Santa hats on or off
+        for (const a of [this._bg, this._front, this._mountain, this._lights])
+            a.queue_repaint();
+        this._wake();
+    }
+
+    _clearFlakes() {
+        this._snow.destroy_all_children();
+        this._flakes = [];
     }
 
     /** Where the mountain goes (its center x); set by the island. */
@@ -507,12 +546,13 @@ class TopBarScene extends St.Widget {
             this._mate.x = this._hero.x + 24;
             this._mate.dir = -1;
         }
-        for (const a of [this._mountain, this._marks, this._furniture])
+        for (const a of [this._mountain, this._lights, this._marks, this._furniture])
             setIf(a, 'translation_x', mx);
         for (const a of [this._screen, this._kitchenFx, this._items])
             setIf(a, 'translation_x', mx);
-        for (const a of [this._bg, this._front, this._mountain, this._furniture, this._marks])
+        for (const a of [this._bg, this._front, this._mountain, this._lights, this._furniture, this._marks])
             a.queue_repaint();
+        this._clearFlakes();  // re-seeded for the new width
         this._placeAll();
         if (!this._idleId) {
             this._idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
@@ -615,6 +655,16 @@ class TopBarScene extends St.Widget {
                 c.nextBlink = t + 2.5 + Math.random() * 3.5;
             c.eyesShut = t >= c.nextBlink;
             next = Math.min(next, (c.eyesShut ? c.nextBlink + 0.14 : c.nextBlink) - t);
+        }
+        if (this._holiday) {
+            this._stepSnow(t, dt);
+            next = Math.min(next, TICK_SNOW);
+            // The lights change on a snow frame, so they cost no frames of their own.
+            if (t >= this._nextTwinkle) {
+                this._twinkle++;
+                this._nextTwinkle = t + TWINKLE_EVERY;
+                this._lights.queue_repaint();
+            }
         }
         if (t >= this._nextSway) {
             this._sway++;
@@ -745,7 +795,7 @@ class TopBarScene extends St.Widget {
             glow: false,
             body: c.body,
             sing,
-            santa: true,
+            santa: this._holiday,
         });
         cr.$dispose();
     }
@@ -1530,13 +1580,26 @@ class TopBarScene extends St.Widget {
             const x = 10 + hash(i, 1) * (w - 20);
             rect(cr, Math.round(x / CELL) * CELL, Math.round(2 + hash(i, 6) * 5), 1, 1, [1, 1, 1], 0.35);
         }
-        rect(cr, 0, gy, w, h - gy, GROUND);
-        rect(cr, 0, gy, w, 1, GROUND_TOP);
+        const winter = this._holiday;
+        rect(cr, 0, gy, w, h - gy, winter ? SNOW : GROUND);
+        rect(cr, 0, gy, w, 1, winter ? SNOW_TOP : GROUND_TOP);
         for (let c = 0; c * CELL < w; c += 7) {
             if (hash(c, 8) > 0.6)
-                rect(cr, c * CELL, gy + 3, CELL, 1, [0.14, 0.28, 0.16]);
+                rect(cr, c * CELL, gy + 3, CELL, 1, winter ? SNOW_SHADE : [0.14, 0.28, 0.16]);
+        }
+        if (winter) {
+            // Soft drifts along the ground.
+            for (let c = 0; c * CELL < w; c += 3) {
+                if (hash(c, 31) > 0.55)
+                    rect(cr, c * CELL, gy - CELL, CELL * (2 + Math.floor(hash(c, 32) * 4)), CELL, SNOW_TOP);
+            }
         }
         this._paintGrass(cr, w, false);
+        if (winter) {
+            for (const [i, f] of this._flowers().entries())
+                this._paintPine(cr, f, i);
+            return;
+        }
         for (const [i, f] of this._flowers().entries()) {
             const lean = f === this._leanFlower ? 2 : hash(i + this._sway, 15) > 0.7 ? 1 : 0;
             const stemTop = gy - f.stem * CELL;
@@ -1547,6 +1610,94 @@ class TopBarScene extends St.Widget {
             rect(cr, hx, hy, CELL, CELL * 3, f.color);
             rect(cr, hx, hy + CELL, CELL, CELL, f.center);
         }
+    }
+
+    // A little snowy pine where a flower would grow (the robots still visit it).
+    _paintPine(cr, f, i) {
+        const gy = this._groundY;
+        const x = f.x;
+        const h = 2 + f.stem;               // 4..6 tiers of 1 cell
+        rect(cr, x, gy - CELL, CELL, CELL, TRUNK);
+        for (let k = 0; k < h; k++) {
+            const half = Math.max(0, Math.floor((h - k) / 2));  // wider at the bottom
+            const y = gy - CELL * (k + 2);
+            rect(cr, x - half * CELL, y, (half * 2 + 1) * CELL, CELL, k % 2 ? PINE_LIGHT : PINE);
+            // Snow on the tips of each tier.
+            if (half > 0 && k % 2 === 0) {
+                rect(cr, x - half * CELL, y, CELL, 1, SNOW_TOP);
+                rect(cr, x + half * CELL, y, CELL, 1, SNOW_TOP);
+            }
+        }
+        rect(cr, x, gy - CELL * (h + 2), CELL, CELL, SNOW_TOP);           // snowy top
+        if (hash(i, 34) > 0.5)                                            // an ornament or two
+            rect(cr, x - CELL, gy - CELL * 3, 1, 1, BULBS[Math.floor(hash(i, 35) * BULBS.length)]);
+        if (hash(i, 36) > 0.5)
+            rect(cr, x + CELL, gy - CELL * 4, 1, 1, BULBS[Math.floor(hash(i, 37) * BULBS.length)]);
+    }
+
+    // Christmas lights strung along the top of the room's rock frame, sagging
+    // a little between pegs. Layer origin is the mountain's left edge.
+    _paintLights(cr, W, h) {
+        if (!this._holiday || !this._L)
+            return;
+        const y0 = ROOM_TOP - 2;
+        const x0 = ROOM_X - 2, x1 = ROOM_X + ROOM_W + 2;
+        const span = 18;
+        for (let x = x0; x <= x1; x++) {
+            const k = ((x - x0) % span) / span;
+            const sag = Math.round(Math.sin(k * Math.PI) * 2);
+            rect(cr, x, y0 + sag, 1, 1, [0.12, 0.14, 0.12]);
+        }
+        let n = 0;
+        for (let x = x0 + 3; x < x1 - 1; x += 6, n++) {
+            const k = ((x - x0) % span) / span;
+            const sag = Math.round(Math.sin(k * Math.PI) * 2);
+            const color = BULBS[n % BULBS.length];
+            // Twinkle: each bulb dims now and then, out of step with its neighbours.
+            const on = hash(n, this._twinkle % 97) > 0.25;
+            if (on) {
+                cr.setSourceRGBA(...color, 0.30);
+                cr.rectangle(x - 1, y0 + sag, 4, 4);
+                cr.fill();
+            }
+            rect(cr, x, y0 + sag + 1, 2, 2, color, on ? 1 : 0.4);
+        }
+    }
+
+    _stepSnow(t, dt) {
+        const w = this._w ?? 0, gy = this._groundY;
+        if (!w || !gy)
+            return;
+        if (!this._flakes.length) {
+            const n = Math.round(w / 34);
+            for (let i = 0; i < n; i++) {
+                const f = this._newFlake(Math.random() * w, Math.random() * gy);
+                f.actor = new St.Widget({
+                    width: f.size, height: f.size,
+                    style: `background-color: rgba(255, 255, 255, ${f.a});`,
+                });
+                this._snow.add_child(f.actor);
+                this._flakes.push(f);
+            }
+        }
+        for (const f of this._flakes) {
+            f.y += f.v * dt;
+            f.x += (Math.sin(t * f.sway + f.phase) * 4 - 2) * dt;
+            if (f.y > gy - 1 || f.x < -2) {
+                const n = this._newFlake(Math.random() * (w + 20), -2);
+                f.x = n.x;
+                f.y = n.y;
+            }
+            // Whole pixels only: no redraw unless a flake really moved.
+            setIf(f.actor, 'translation_x', Math.round(f.x));
+            setIf(f.actor, 'translation_y', Math.round(f.y));
+        }
+    }
+
+    _newFlake(x, y) {
+        const big = Math.random() > 0.75;
+        return {x, y, v: big ? 7 + Math.random() * 3 : 4 + Math.random() * 3, sway: 0.6 + Math.random(),
+            phase: Math.random() * 6.3, size: big ? 2 : 1, a: big ? 0.95 : 0.7};
     }
 
     _paintGrass(cr, w, front) {
@@ -1560,6 +1711,14 @@ class TopBarScene extends St.Widget {
                 continue;
             const cells = front ? 1 : 1 + Math.floor(hash(c, 12) * 2.5);
             const color = GRASS[Math.floor(hash(c, 13) * GRASS.length)];
+            if (this._holiday) {
+                // Mostly under snow: a few frosted blades poke out.
+                if (front || hash(c, 33) > 0.35)
+                    continue;
+                rect(cr, x, gy - cells * CELL, CELL, cells * CELL, color);
+                rect(cr, x, gy - cells * CELL, CELL, 1, SNOW_TOP);
+                continue;
+            }
             for (let k = 0; k < cells; k++) {
                 const sway = !front && k === cells - 1 && hash(c + this._sway, 14) > 0.8 ? 1 : 0;
                 rect(cr, x + sway, gy - (k + 1) * CELL, CELL, CELL, color);
@@ -1597,13 +1756,17 @@ class TopBarScene extends St.Widget {
                 rect(cr, x, top + 2 + Math.floor(hash(x, 74) * 10), CELL, 1, rockLight);
             if (top <= 3)
                 rect(cr, x, top, CELL, CELL, snow);          // snowy peaks
+            if (this._holiday) {
+                // Winter: snow all along the rock's edge, deeper on top.
+                rect(cr, x, top, CELL, CELL * (top <= 4 ? 2 : 1) + (hash(x, 75) > 0.6 ? 1 : 0), snow);
+            }
             if (x > W - slope)
                 rect(cr, x, top, CELL, h - top, rockDark, 0.35); // shaded side
         }
-        // Grass at the mountain's feet.
+        // Grass (or snow) at the mountain's feet.
         for (let x = 0; x < W; x += CELL) {
             if (x < 10 || x > W - 10)
-                rect(cr, x, gy - CELL, CELL, CELL, GRASS[1]);
+                rect(cr, x, gy - CELL, CELL, CELL, this._holiday ? SNOW_TOP : GRASS[1]);
         }
 
         // The room: a cutaway into the rock, with a rough rock frame.

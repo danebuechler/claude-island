@@ -32,6 +32,9 @@ object Art {
     private const val GRASS_LIGHT = 0xFF5DB862.toInt()
     private const val GRASS_DARK = 0xFF2B6630.toInt()
 
+    /** The holiday look: snow, pines, snowflakes and Santa hats. */
+    @Volatile var holiday = true
+
     private val thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
     private val light: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
     private val regular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
@@ -77,7 +80,7 @@ object Art {
             c.drawCircle(10f, 12f, 1.7f, p)
             c.drawCircle(16f, 12f, 1.7f, p)
         }
-        if (santa) santaHat(c)
+        if (santa && holiday) santaHat(c)
         if (state == "waiting") {
             p.color = AMBER
             c.drawRoundRect(RectF(12.2f, -1.5f, 13.8f, 2.1f), 0.8f, 0.8f, p)
@@ -130,6 +133,7 @@ object Art {
     /** Pixel grass along y (its top), with flowers; [white] for Island Glass. */
     private fun grass(c: Canvas, left: Float, right: Float, y: Float, density: Float, white: Boolean = false, depth: Float = 0f) {
         if (white) return whiteGrass(c, left, right, y, density)
+        if (holiday) return snowGround(c, left, right, y, density, depth)
         val px = 2.5f * density
         val p = Paint()
         if (!white && depth > 0) {
@@ -152,6 +156,55 @@ object Art {
             }
             x += px
             i++
+        }
+    }
+
+    /** Winter ground: snow with drifts, a few frosted blades and little snowy pines. */
+    private fun snowGround(c: Canvas, left: Float, right: Float, y: Float, d: Float, depth: Float) {
+        val px = 2.5f * d
+        val p = Paint()
+        p.color = 0xFFDCE6F5.toInt()
+        c.drawRect(left, y, right, y + max(depth, px), p)
+        p.color = 0xFFF7F9FF.toInt()
+        c.drawRect(left, y, right, y + px * 0.5f, p)
+        var x = left
+        var i = 0
+        while (x < right) {
+            val r = Random(i * 29 + 5)
+            if (r.nextFloat() > 0.6f) { p.color = 0xFFF7F9FF.toInt(); c.drawRect(x, y - px, x + px * (2 + r.nextInt(3)), y, p) }
+            else if (r.nextFloat() > 0.85f) { p.color = GRASS_LIGHT; c.drawRect(x, y - 2 * px, x + px, y, p) }
+            if (r.nextInt(16) == 0 && x + 3 * px < right) pine(c, x, y, px, 4 + r.nextInt(2))
+            x += px
+            i++
+        }
+    }
+
+    private fun pine(c: Canvas, x: Float, y: Float, px: Float, tiers: Int) {
+        val p = Paint()
+        p.color = 0xFF5C3D26.toInt()
+        c.drawRect(x, y - px, x + px, y, p)
+        for (k in 0 until tiers) {
+            val half = (tiers - k) / 2
+            p.color = if (k % 2 == 0) 0xFF1F5C38.toInt() else 0xFF2E7547.toInt()
+            c.drawRect(x - half * px, y - px * (k + 2), x + (half + 1) * px, y - px * (k + 1), p)
+        }
+        p.color = 0xFFF7F9FF.toInt()
+        c.drawRect(x, y - px * (tiers + 2), x + px, y - px * (tiers + 1), p)
+    }
+
+    /** Still snowflakes for a widget (widgets can't animate). */
+    private fun flakes(c: Canvas, w: Int, h: Int, d: Float, bottom: Float, seed: Int) {
+        if (!holiday) return
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val n = (w * h / (d * d * 900)).toInt().coerceIn(6, 60)
+        val r = Random(seed)
+        repeat(n) {
+            val big = r.nextFloat() > 0.75f
+            p.color = if (big) 0xF2FFFFFF.toInt() else 0xB3FFFFFF.toInt()
+            val s = (if (big) 2.2f else 1.4f) * d
+            val x = r.nextFloat() * w
+            val y = r.nextFloat() * bottom
+            c.drawRect(x, y, x + s, y + s, p)
         }
     }
 
@@ -205,6 +258,7 @@ object Art {
         val r = RectF(0f, 0f, w.toFloat(), h.toFloat())
         clipCard(c, r, 24 * d)
         c.drawColor(NIGHT)
+        flakes(c, w, h, d, h.toFloat(), 5)
         val pad = 16 * d
         text(c, "Your team", pad, pad + 13 * d, 13 * d, 0xFFA9ADC0.toInt(), regular)
         text(c, status(data), w - pad, pad + 13 * d, 11 * d, 0xFFA9ADC0.toInt(), regular, align = Paint.Align.RIGHT)
@@ -234,6 +288,7 @@ object Art {
         clipCard(c, r, 24 * d)
         sky(c, r, d, 18)
         val ground = h - 18 * d
+        flakes(c, w, h, d, ground, 3)
         grass(c, 0f, w.toFloat(), ground, d, depth = h - ground)
         val size = min(w * 0.42f, h * 0.42f)
         robot(c, w - size - 10 * d - size * 0.62f, ground - size * 0.85f, size * 0.8f, mate, "idle", false)
@@ -258,6 +313,7 @@ object Art {
         val r = RectF(0f, 0f, w.toFloat(), h.toFloat())
         clipCard(c, r, 24 * d)
         c.drawColor(NIGHT)
+        flakes(c, w, h, d, h.toFloat(), 7)
         val pad = 16 * d
         text(c, "Claude", pad, pad + 14 * d, 15 * d, 0xFFFFFFFF.toInt(), serif)
         text(c, "Plan usage", w - pad, pad + 14 * d, 11 * d, 0xFFA9ADC0.toInt(), regular, align = Paint.Align.RIGHT)
@@ -428,6 +484,7 @@ object Art {
             thinBar(c, "WK", data.weekPct, pad, barY + 13 * d, w * 0.56f, d)
         }
         val ground = h - 8 * d
+        flakes(c, w, h, d, ground - 2 * d, 11)
         grass(c, w * 0.6f, w - pad, ground, d, white = true)
         val size = min(h * 0.42f, w * 0.15f)
         robot(c, w - pad - size * 2.05f, ground - size * 0.82f, size * 0.86f, mate, "idle", false)

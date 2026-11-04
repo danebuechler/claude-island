@@ -20,6 +20,7 @@ data class Settings(
     val notifyDone: Boolean = false,
     val chatModel: String = "sonnet",
     val chatEffort: String = "medium",
+    val holiday: Boolean = true,           // snow and Santa hats on the widgets
 )
 
 object Prefs {
@@ -45,6 +46,7 @@ object Prefs {
             notifyDone = p.getBoolean("notifyDone", d.notifyDone),
             chatModel = p.getString("chatModel", d.chatModel)!!,
             chatEffort = p.getString("chatEffort", d.chatEffort)!!,
+            holiday = p.getBoolean("holiday", d.holiday),
         )
     }
 
@@ -66,6 +68,7 @@ object Prefs {
             .putBoolean("notifyDone", s.notifyDone)
             .putString("chatModel", s.chatModel)
             .putString("chatEffort", s.chatEffort)
+            .putBoolean("holiday", s.holiday)
             .apply()
     }
 }

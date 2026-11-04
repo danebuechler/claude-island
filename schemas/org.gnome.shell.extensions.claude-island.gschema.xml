@@ -27,6 +27,10 @@
       <default>[]</default>
       <summary>Files held on the shelf (paths; the files stay where they are)</summary>
     </key>
+    <key name="holiday" type="b">
+      <default>true</default>
+      <summary>The holiday look: snow, falling snow, pines, Christmas lights and Santa hats</summary>
+    </key>
     <key name="clipboard-history" type="b">
       <default>true</default>
       <summary>Keep the last 5 copies (until restart) in the dropdown</summary>

@@ -49,6 +49,7 @@ object IslandWidget {
         val s = Prefs.settings.value
         val hero = Palette.robots.getOrElse(s.heroColour) { Palette.robots[0] }.color.toArgb()
         val mate = Palette.robots.getOrElse(s.mateColour) { Palette.robots[1] }.color.toArgb()
+        Art.holiday = s.holiday
         // The launcher's reported size (portrait: min width × max height);
         // launchers that report none (Niagara) get the design size.
         val o: Bundle = mgr.getAppWidgetOptions(id)
