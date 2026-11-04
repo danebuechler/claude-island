@@ -64,6 +64,7 @@ data class IslandColors(
     val hero: Color,
     val mate: Color,
     val accent: Color,
+    val holiday: Boolean = false,  // snow, Christmas lights and Santa hats
 )
 
 val LocalIsland = staticCompositionLocalOf {
@@ -154,6 +155,7 @@ fun IslandTheme(settings: Settings, content: @Composable () -> Unit) {
         hero = Palette.robots.getOrElse(settings.heroColour) { Palette.robots[0] }.color,
         mate = Palette.robots.getOrElse(settings.mateColour) { Palette.robots[1] }.color,
         accent = scheme.primary,
+        holiday = settings.holiday,
     )
     androidx.compose.runtime.CompositionLocalProvider(LocalIsland provides island) {
         MaterialTheme(colorScheme = scheme, typography = typography, content = content)
