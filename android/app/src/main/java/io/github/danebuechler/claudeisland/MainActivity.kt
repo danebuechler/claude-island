@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -97,7 +98,9 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                     ) { pad ->
-                        val m = Modifier.padding(pad).fillMaxSize()
+                        // The bottom bar's space counts towards the keyboard's, so the
+                        // chat box sits right on the keyboard rather than a bar higher.
+                        val m = Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()
                         when (tab) {
                             "chat" -> ChatScreen(ui, settings, m)
                             "settings" -> SettingsScreen(ui, settings, m)

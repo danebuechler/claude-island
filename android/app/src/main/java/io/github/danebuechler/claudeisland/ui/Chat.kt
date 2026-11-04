@@ -10,7 +10,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.text.style.TextAlign
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,7 +43,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -74,7 +82,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-val MODELS = listOf("opus" to "Opus", "sonnet" to "Sonnet", "haiku" to "Haiku")
+val MODELS = listOf("haiku" to "Haiku", "sonnet" to "Sonnet", "opus" to "Opus") // quickest to smartest
 val EFFORTS = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -88,6 +96,7 @@ fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
     val list = rememberLazyListState()
     val island = LocalIsland.current
     var showList by rememberSaveable { mutableStateOf(false) }
+    var tune by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(ui.chat.size, showList) { if (ui.chat.isNotEmpty() && !showList) list.scrollToItem(ui.chat.size) }
     val newChat = { scope.launch { Repo.clearChat() }; fresh = true }
 
@@ -117,17 +126,28 @@ fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(4.dp)); Text("New")
             }
         }
-        // The open chat's full title, wrapped rather than cut short.
-        Text(ui.chatTitle ?: "New chat", style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp))
-        // Model and effort; the chips wrap onto more lines when the text is large.
-        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MODELS.forEach { (k, label) ->
-                FilterChip(settings.chatModel == k, { Prefs.update(context) { it.copy(chatModel = k) } }, { Text(label) })
+        // While typing, the keyboard needs the room: the title and the
+        // model/effort controls step aside so the messages and your text show.
+        val typing = WindowInsets.isImeVisible
+        if (!typing) {
+            // The open chat's full title, wrapped rather than cut short.
+            Text(ui.chatTitle ?: "New chat", style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 2.dp))
+            val model = MODELS.firstOrNull { it.first == settings.chatModel }?.second ?: settings.chatModel
+            val effort = EFFORTS.firstOrNull { it.first == settings.chatEffort }?.second ?: settings.chatEffort
+            Row(
+                Modifier.fillMaxWidth().clickable { tune = !tune }.padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("$model · $effort effort", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f))
+                Icon(if (tune) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, if (tune) "Hide" else "Change model and effort")
             }
-            Spacer(Modifier.width(6.dp))
-            EFFORTS.forEach { (k, label) ->
-                FilterChip(settings.chatEffort == k, { Prefs.update(context) { it.copy(chatEffort = k) } }, { Text(label) })
+            AnimatedVisibility(tune) {
+                Column(Modifier.padding(horizontal = 20.dp)) {
+                    Stepper("Model", MODELS, settings.chatModel) { k -> Prefs.update(context) { it.copy(chatModel = k) } }
+                    Stepper("Effort", EFFORTS, settings.chatEffort) { k -> Prefs.update(context) { it.copy(chatEffort = k) } }
+                }
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(16.dp),
@@ -182,7 +202,7 @@ fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
-                value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f),
+                value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                 placeholder = { Text("Ask Claude…") }, maxLines = 5, shape = RoundedCornerShape(22.dp),
                 enabled = ui.link == Link.ONLINE,
             )
@@ -203,6 +223,30 @@ fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
                     enabled = text.isNotBlank() && ui.link == Link.ONLINE,
                 ) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
             }
+        }
+    }
+}
+
+/** A slider that snaps to each option, with the options named under it. */
+@Composable
+private fun Stepper(label: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
+    val at = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    var v by remember(selected) { mutableFloatStateOf(at.toFloat()) }
+    val shown = options[v.roundToInt().coerceIn(0, options.lastIndex)]
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(shown.second, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+    }
+    Slider(
+        value = v, onValueChange = { v = it },
+        onValueChangeFinished = { onPick(options[v.roundToInt().coerceIn(0, options.lastIndex)].first) },
+        valueRange = 0f..options.lastIndex.toFloat(), steps = options.size - 2,
+    )
+    Row(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, (_, name) ->
+            Text(name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = when (i) { 0 -> TextAlign.Start; options.lastIndex -> TextAlign.End; else -> TextAlign.Center },
+                modifier = Modifier.weight(1f))
         }
     }
 }
