@@ -116,8 +116,13 @@ class MainActivity : ComponentActivity() {
                         title = { Text("Pair with ${link.getQueryParameter("host") ?: "this computer"}?") },
                         text = {
                             Text(
-                                if (ui.pairing != null) "This replaces the pairing with ${ui.pairing?.host}. The phone will see its Claude Code sessions and can answer its permission requests."
-                                else "The phone will see its Claude Code sessions and can answer its permission requests."
+                                when {
+                                    ui.computers.any { it.host == link.getQueryParameter("host") } ->
+                                        "This renews the pairing with ${link.getQueryParameter("host")}."
+                                    ui.computers.isNotEmpty() ->
+                                        "It's added to your computers; switch between them from the menu at the top of Home."
+                                    else -> "The phone will see its Claude Code sessions and can answer its permission requests."
+                                }
                             )
                         },
                         confirmButton = { TextButton(onClick = { pendingPair = null; pair(link) }) { Text("Pair") } },

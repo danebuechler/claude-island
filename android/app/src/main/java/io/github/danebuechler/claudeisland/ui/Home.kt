@@ -128,18 +128,11 @@ fun HomeScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
 @Composable
 private fun StatusLine(ui: UiState) {
     val running = ui.snap?.sessions?.count { it.state == "working" || it.state == "waiting" } ?: 0
-    val (dot, text) = when (ui.link) {
-        Link.ONLINE -> Palette.teal to "Connected to ${ui.snap?.host ?: ui.pairing?.host}"
-        Link.CONNECTING -> Palette.amber to "Connecting…"
-        Link.OFFLINE -> MaterialTheme.colorScheme.error to "Offline"
-        Link.UNPAIRED -> MaterialTheme.colorScheme.error to "Not paired"
-    }
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp)) {
+    Column(Modifier.padding(start = 14.dp, end = 20.dp, top = 4.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-            Spacer(Modifier.width(8.dp))
-            Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f))
+            // Which computer, and a menu to switch to another.
+            ComputerPicker(ui, Modifier.weight(1f, fill = false))
+            Spacer(Modifier.weight(1f))
             if (ui.link == Link.ONLINE) Text("$running running", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ui.problem?.let {

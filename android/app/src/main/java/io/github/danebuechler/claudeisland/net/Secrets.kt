@@ -11,7 +11,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * The laptop's address and this phone's device token. The token is
+ * Each paired computer's address and this phone's device token for it. The token is
  * encrypted with a key that lives in the phone's hardware keystore and
  * never leaves it; app data isn't backed up (see data_extraction_rules).
  */
@@ -27,6 +27,7 @@ object Secrets {
         val relayTopic: String? = null,
         val relayKey: String? = null,
         val addressTime: Long = 0,
+        val slot: String = "",
     )
 
     private fun key(): SecretKey {
@@ -43,24 +44,37 @@ object Secrets {
         return gen.generateKey()
     }
 
+    // Each paired computer is a slot in PREFS: "<slot>.url", "<slot>.token" …,
+    // with "slots" listing them in order and "active" the one in use.
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun slots(context: Context): List<String> =
+        prefs(context).getString("slots", null)?.split(',')?.filter { it.isNotEmpty() } ?: emptyList()
+
     fun save(context: Context, p: Pairing) {
+        migrate(context)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         // The token and the board key are sealed together.
         val secret = org.json.JSONObject().put("token", p.token).put("relayKey", p.relayKey ?: "").toString()
         val sealed = cipher.iv + cipher.doFinal(secret.toByteArray())
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("url", p.url)
-            .putString("host", p.host)
-            .putString("relayTopic", p.relayTopic)
-            .putLong("addressTime", p.addressTime)
-            .putString("token", Base64.encodeToString(sealed, Base64.NO_WRAP))
+        val list = slots(context)
+        val k = p.slot
+        prefs(context).edit()
+            .putString("$k.url", p.url)
+            .putString("$k.host", p.host)
+            .putString("$k.relayTopic", p.relayTopic)
+            .putLong("$k.addressTime", p.addressTime)
+            .putString("$k.token", Base64.encodeToString(sealed, Base64.NO_WRAP))
+            .putString("slots", (if (k in list) list else list + k).joinToString(","))
             .apply()
     }
 
-    fun load(context: Context): Pairing? {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val url = prefs.getString("url", null) ?: return null
-        val sealed = prefs.getString("token", null) ?: return null
+    private fun read(context: Context, k: String): Pairing? {
+        val prefs = prefs(context)
+        val pre = if (k.isEmpty()) "" else "$k."
+        val url = prefs.getString("${pre}url", null) ?: return null
+        val sealed = prefs.getString("${pre}token", null) ?: return null
         return try {
             val bytes = Base64.decode(sealed, Base64.NO_WRAP)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -72,17 +86,52 @@ object Secrets {
                 o.getString("token") to o.optString("relayKey").ifEmpty { null }
             } else plain to null
             Pairing(
-                url, token, prefs.getString("host", null) ?: "your computer",
-                relayTopic = prefs.getString("relayTopic", null)?.takeIf { relayKey != null },
+                url, token, prefs.getString("${pre}host", null) ?: "your computer",
+                relayTopic = prefs.getString("${pre}relayTopic", null)?.takeIf { relayKey != null },
                 relayKey = relayKey,
-                addressTime = prefs.getLong("addressTime", 0),
+                addressTime = prefs.getLong("${pre}addressTime", 0),
+                slot = k,
             )
         } catch (e: Exception) {
             null // key gone (e.g. restored onto another phone): pair again
         }
     }
 
-    fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    /** A phone paired before several computers were possible keeps its pairing, as the first slot. */
+    private fun migrate(context: Context) {
+        val prefs = prefs(context)
+        if (prefs.contains("slots") || !prefs.contains("url")) return
+        val old = read(context, "")
+        prefs.edit().clear().apply()
+        if (old != null) {
+            save(context, old.copy(slot = "1"))
+            prefs.edit().putString("active", "1").apply()
+        }
     }
+
+    /** Every paired computer, in the order they were paired. */
+    fun all(context: Context): List<Pairing> {
+        migrate(context)
+        return slots(context).mapNotNull { read(context, it) }
+    }
+
+    /** The computer in use, or null if none is paired. */
+    fun load(context: Context): Pairing? {
+        val list = all(context)
+        val active = prefs(context).getString("active", null)
+        return list.firstOrNull { it.slot == active } ?: list.firstOrNull()
+    }
+
+    fun setActive(context: Context, slot: String) {
+        prefs(context).edit().putString("active", slot).apply()
+    }
+
+    fun remove(context: Context, slot: String) {
+        val e = prefs(context).edit()
+        listOf("url", "host", "relayTopic", "addressTime", "token").forEach { e.remove("$slot.$it") }
+        e.putString("slots", slots(context).filter { it != slot }.joinToString(","))
+        e.apply()
+    }
+
+    fun newSlot(): String = java.util.UUID.randomUUID().toString().take(8)
 }

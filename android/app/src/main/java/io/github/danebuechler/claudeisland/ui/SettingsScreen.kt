@@ -68,19 +68,28 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(ui: UiState, s: Settings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var confirmUnpair by remember { mutableStateOf(false) }
+    var confirmUnpair by remember { mutableStateOf<io.github.danebuechler.claudeisland.net.Secrets.Pairing?>(null) }
+    var adding by remember { mutableStateOf(false) }
     fun set(change: (Settings) -> Settings) = Prefs.update(context, change)
     fun refreshWidgets() = scope.launch(Dispatchers.Default) { runCatching { IslandWidget.refreshAll(context) } }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 20.dp, top = 6.dp))
 
-        Group("Connection") {
-            Text(ui.pairing?.host ?: "Not paired", style = MaterialTheme.typography.titleMedium)
-            Text(ui.pairing?.url?.removePrefix("https://") ?: "", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(onClick = { confirmUnpair = true }) { Text("Unpair this phone") }
+        Group("Computers") {
+            ui.computers.forEachIndexed { i, c ->
+                if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                val current = c.slot == ui.pairing?.slot
+                Text(c.host, style = MaterialTheme.typography.titleMedium)
+                Text(if (current) "In use · ${linkText(ui.link)}" else "Paired", style = MaterialTheme.typography.bodySmall,
+                    color = if (current) linkColor(ui.link) else MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    if (!current) OutlinedButton(onClick = { Repo.switchTo(c.slot) }) { Text("Use this one") }
+                    TextButton(onClick = { confirmUnpair = c }) { Text("Unpair") }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Button(onClick = { adding = true }) { Text("Add a computer") }
         }
 
         Group("Appearance") {
@@ -164,15 +173,16 @@ fun SettingsScreen(ui: UiState, s: Settings, modifier: Modifier = Modifier) {
         }
     }
 
-    if (confirmUnpair) {
+    confirmUnpair?.let { c ->
         AlertDialog(
-            onDismissRequest = { confirmUnpair = false },
-            title = { Text("Unpair this phone?") },
-            text = { Text("It stops seeing ${ui.pairing?.host ?: "your computer"} until you scan a new code.") },
-            confirmButton = { TextButton(onClick = { confirmUnpair = false; scope.launch { Repo.unpair(); LiveService.stop(context) } }) { Text("Unpair") } },
-            dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text("Cancel") } },
+            onDismissRequest = { confirmUnpair = null },
+            title = { Text("Unpair ${c.host}?") },
+            text = { Text("This phone stops seeing ${c.host} until you scan a new code from it.") },
+            confirmButton = { TextButton(onClick = { confirmUnpair = null; scope.launch { Repo.unpair(c.slot) } }) { Text("Unpair") } },
+            dismissButton = { TextButton(onClick = { confirmUnpair = null }) { Text("Cancel") } },
         )
     }
+    if (adding) AddComputerDialog { adding = false }
 }
 
 @Composable

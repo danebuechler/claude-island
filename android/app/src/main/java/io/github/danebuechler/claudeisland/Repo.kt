@@ -29,7 +29,8 @@ enum class Link { UNPAIRED, CONNECTING, ONLINE, OFFLINE }
 data class UiState(
     val link: Link = Link.UNPAIRED,
     val problem: String? = null,
-    val pairing: Secrets.Pairing? = null,
+    val pairing: Secrets.Pairing? = null,          // the computer in use
+    val computers: List<Secrets.Pairing> = emptyList(), // every paired computer
     val snap: Snapshot? = null,
     val week: Week? = null,
     val chat: List<ChatMessage> = emptyList(),
@@ -58,7 +59,7 @@ object Repo {
         app = context.applicationContext
         Prefs.load(app)
         val p = Secrets.load(app)
-        flow.value = UiState(link = if (p == null) Link.UNPAIRED else Link.CONNECTING, pairing = p)
+        flow.value = UiState(link = if (p == null) Link.UNPAIRED else Link.CONNECTING, pairing = p, computers = Secrets.all(app))
     }
 
     fun onSnapshot(listener: (Snapshot?, Snapshot) -> Unit) = synchronized(listeners) { listeners.add(listener) }
@@ -86,22 +87,29 @@ object Repo {
         while (scope.isActive) {
             val p = flow.value.pairing ?: return
             val api = Api(p.url, p.token)
+            // After switching computers, an answer still on its way from the
+            // old one is dropped: this loop just ends.
+            fun stale() = flow.value.pairing?.slot != p.slot
             try {
                 var snap = api.state()
+                if (stale()) return
                 publish(snap)
                 backoff = 2000L
                 ensureRelay(api, p)
                 refreshChat(api)
                 while (true) {
                     val v = api.waitForChange(snap.version)
+                    if (stale()) return
                     if (v != snap.version) {
                         val before = snap
                         snap = api.state()
+                        if (stale()) return
                         publish(snap)
                         if (before.chatRunning != snap.chatRunning) refreshChat(api)
                     }
                 }
             } catch (e: ApiException) {
+                if (stale()) return
                 if (e.code == 401) {
                     flow.update { it.copy(link = Link.OFFLINE, problem = "This phone isn't paired any more. Pair it again from Claude Island on your computer.") }
                     delay(60000)
@@ -113,6 +121,7 @@ object Repo {
                     delay(backoff)
                 }
             } catch (e: IOException) {
+                if (stale()) return
                 android.util.Log.w("ClaudeIsland", "can't reach the laptop: ${e.javaClass.simpleName}: ${e.message}")
                 if (followRelay(p)) continue
                 offline(null)
@@ -137,7 +146,7 @@ object Repo {
         val moved = url != p.url
         val updated = p.copy(url = url, addressTime = t)
         Secrets.save(app, updated)
-        flow.update { it.copy(pairing = updated, link = if (moved) Link.CONNECTING else it.link) }
+        flow.update { it.copy(pairing = updated, computers = Secrets.all(app), link = if (moved) Link.CONNECTING else it.link) }
         if (moved) relayCheckedAt = 0
         return moved
     }
@@ -148,7 +157,7 @@ object Repo {
         runCatching { api.relay() }.onSuccess { (topic, key) ->
             val updated = p.copy(relayTopic = topic, relayKey = key)
             Secrets.save(app, updated)
-            flow.update { it.copy(pairing = updated) }
+            flow.update { if (it.pairing?.slot == p.slot) it.copy(pairing = updated, computers = Secrets.all(app)) else it }
         }
     }
 
@@ -255,27 +264,46 @@ object Repo {
                 }
             }
             val relay = o.optJSONObject("relay")
+            val host = o.optString("host").ifEmpty { "your computer" }
+            // Pairing a computer again replaces its old pairing; a new one is added.
+            val slot = Secrets.all(app).firstOrNull { it.host == host }?.slot ?: Secrets.newSlot()
             val p = Secrets.Pairing(
-                url, o.getString("token"), o.optString("host").ifEmpty { "your computer" },
+                url, o.getString("token"), host,
                 relayTopic = relay?.optString("topic"), relayKey = relay?.optString("key"),
-                addressTime = System.currentTimeMillis(),
+                addressTime = System.currentTimeMillis(), slot = slot,
             )
             Secrets.save(app, p)
-            flow.value = UiState(link = Link.CONNECTING, pairing = p)
-            weekAt = 0
-            ensureRunning()
+            use(p)
             p.host
         }
     }
 
-    suspend fun unpair() {
-        withContext(Dispatchers.IO) { runCatching { api()?.unpair() } }
+    /** Make [p] the computer in use: the app, widgets and notifications follow it. */
+    private fun use(p: Secrets.Pairing?) {
         synchronized(this) {
             job?.cancel()
             job = null
         }
-        Secrets.clear(app)
-        flow.value = UiState(link = Link.UNPAIRED)
+        if (p != null) Secrets.setActive(app, p.slot)
+        flow.value = UiState(link = if (p == null) Link.UNPAIRED else Link.CONNECTING, pairing = p, computers = Secrets.all(app))
+        weekAt = 0
+        relayCheckedAt = 0
         updateWidgets()
+        ensureRunning()
+    }
+
+    /** Switch to another paired computer. */
+    fun switchTo(slot: String) {
+        if (slot == flow.value.pairing?.slot) return
+        Secrets.all(app).firstOrNull { it.slot == slot }?.let { use(it) }
+    }
+
+    /** Unpair one computer (the one in use if [slot] is null); the next one, if any, takes over. */
+    suspend fun unpair(slot: String? = null) {
+        val p = Secrets.all(app).firstOrNull { it.slot == (slot ?: flow.value.pairing?.slot) } ?: return
+        withContext(Dispatchers.IO) { runCatching { Api(p.url, p.token).unpair() } }
+        Secrets.remove(app, p.slot)
+        if (p.slot == flow.value.pairing?.slot) use(Secrets.load(app))
+        else flow.update { it.copy(computers = Secrets.all(app)) }
     }
 }
