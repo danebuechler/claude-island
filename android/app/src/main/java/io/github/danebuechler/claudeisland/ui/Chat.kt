@@ -133,6 +133,12 @@ fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
             // The open chat's full title, wrapped rather than cut short.
             Text(ui.chatTitle ?: "New chat", style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 2.dp))
+            if (ui.chatCopy) {
+                Text("Your phone's own copy of this chat: Claude remembers everything in it, but what you send here " +
+                    "doesn't appear in the window it came from on ${ui.pairing?.host ?: "your computer"}.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp))
+            }
             val model = MODELS.firstOrNull { it.first == settings.chatModel }?.second ?: settings.chatModel
             val effort = EFFORTS.firstOrNull { it.first == settings.chatEffort }?.second ?: settings.chatEffort
             Row(

@@ -36,6 +36,7 @@ data class UiState(
     val chat: List<ChatMessage> = emptyList(),
     val chatRunning: Boolean = false,
     val chatTitle: String? = null,
+    val chatCopy: Boolean = false, // a copy of a chat from a terminal or the Claude app
 )
 
 /**
@@ -247,7 +248,7 @@ object Repo {
 
     private fun refreshChat(api: Api) {
         runCatching { api.chat() }.onSuccess { c ->
-            flow.update { it.copy(chat = c.messages, chatRunning = c.running, chatTitle = c.title) }
+            flow.update { it.copy(chat = c.messages, chatRunning = c.running, chatTitle = c.title, chatCopy = c.copy) }
         }
     }
 
@@ -278,7 +279,7 @@ object Repo {
 
     suspend fun stopChat() = run { it.stopChat() }
     suspend fun clearChat(): Result<Unit> {
-        flow.update { it.copy(chat = emptyList(), chatTitle = null) }
+        flow.update { it.copy(chat = emptyList(), chatTitle = null, chatCopy = false) }
         return run { it.clearChat() }
     }
 

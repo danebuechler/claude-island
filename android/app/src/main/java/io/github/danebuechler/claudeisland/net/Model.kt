@@ -102,7 +102,7 @@ fun parseWeek(o: JSONObject) = Week(
     mostUsedModel = if (o.isNull("mostUsedModel")) null else o.optString("mostUsedModel"),
 )
 
-data class ChatState(val messages: List<ChatMessage>, val running: Boolean, val title: String?)
+data class ChatState(val messages: List<ChatMessage>, val running: Boolean, val title: String?, val copy: Boolean)
 
 fun parseChat(o: JSONObject) = ChatState(
     o.optJSONArray("messages").map { m ->
@@ -110,6 +110,7 @@ fun parseChat(o: JSONObject) = ChatState(
     },
     o.optBoolean("running"),
     o.str("title").ifEmpty { null },
+    o.optBoolean("copy"),
 )
 
 /** One Claude Code chat on the laptop, for the chat list. */

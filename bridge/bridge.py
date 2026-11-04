@@ -602,22 +602,31 @@ class Chat:
         self.session = data.get('session')
         self.cwd = data.get('cwd')      # the folder of a chat picked from the list
         self.title = data.get('title')
+        # A chat picked from the list belongs to a terminal or the Claude app:
+        # the phone's first message starts a copy of it (--fork-session), so
+        # the phone never writes into a transcript another window has open.
+        self.fork = bool(data.get('fork'))
+        self.copy = bool(data.get('copy'))  # this chat is the phone's copy of another
+        if 'fork' not in data and self.session and self.cwd and \
+                os.path.realpath(self.cwd) != os.path.realpath(WORK_DIR):
+            self.fork = self.copy = True  # picked before copies existed
         self.proc = None
-        self.done_at = 0  # when this chat last wrote its transcript
 
     def save(self):
         private_dir(os.path.dirname(CHAT_FILE))
         write_private(CHAT_FILE, json.dumps({'messages': self.messages[-80:], 'session': self.session,
-                                             'cwd': self.cwd, 'title': self.title}))
+                                             'cwd': self.cwd, 'title': self.title,
+                                             'fork': self.fork, 'copy': self.copy}))
 
     def public(self):
         with self.lock:
             return {'messages': self.messages[-80:], 'running': self.proc is not None,
-                    'session': self.session, 'title': self.title}
+                    'session': self.session, 'title': self.title, 'copy': self.copy}
 
     def clear(self):
         with self.lock:
             self.messages, self.session, self.cwd, self.title = [], None, None, None
+            self.fork = self.copy = False
             self.save()
 
     def open(self, sid):
@@ -633,6 +642,9 @@ class Chat:
             self.messages, self.session = msgs, sid
             self.cwd = info['cwd'] or None
             self.title = info['custom'] or info['ai'] or (info['first'] or '').split('\n')[0][:80]
+            # The phone's own chats carry on as they are; any other is copied.
+            ours = bool(self.cwd) and os.path.realpath(self.cwd) == os.path.realpath(WORK_DIR)
+            self.fork = self.copy = not ours
             self.save()
         return 200
 
@@ -642,6 +654,7 @@ class Chat:
                 return False
             if fresh:
                 self.session, self.cwd, self.title = None, None, None
+                self.fork = self.copy = False
             self.messages.append({'role': 'user', 'text': text, 'time': int(time.time())})
             self.save()
             self.proc = True  # reserved until the thread starts it
@@ -664,10 +677,7 @@ class Chat:
                 '--settings', json.dumps(hook)]
         if self.session:
             argv += ['--resume', self.session]
-            # Still open in a terminal or the Claude app: carry on in a copy,
-            # so the two don't write into one transcript at once.
-            found = history.find(self.session)
-            if found and time.time() - found[1]['mtime'] < history.ACTIVE_S and found[1]['mtime'] > self.done_at + 2:
+            if self.fork:
                 argv += ['--fork-session']
         argv += ['--', text]
         # A chat resumes from the folder it was started in (Claude Code files
@@ -686,7 +696,7 @@ class Chat:
             with self.lock:
                 self.proc = p
             try:
-                out, err = p.communicate(timeout=600)
+                out, err = p.communicate(timeout=1800)  # long tasks in big chats take a while
             except subprocess.TimeoutExpired:
                 p.terminate()
                 out, err = p.communicate()
@@ -695,6 +705,8 @@ class Chat:
                 reply = str(res.get('result') or '')
                 ok = not res.get('is_error')
                 if res.get('session_id'):
+                    if res['session_id'] != self.session:
+                        self.fork = False  # the copy exists now: keep adding to it
                     self.session = res['session_id']
             except ValueError:
                 reply = (err or out or '').strip()[-2000:] or f'claude exited with status {p.returncode}'
@@ -704,7 +716,6 @@ class Chat:
             deny_panel()
             with self.lock:
                 self.proc = None
-                self.done_at = time.time()
                 self.messages.append({'role': 'claude', 'text': reply or '(empty reply)', 'error': not ok,
                                       'time': int(time.time())})
                 self.save()
