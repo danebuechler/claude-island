@@ -190,7 +190,7 @@ class MeadowBanner extends St.Widget {
             cr.setAntialias(Cairo.Antialias.DEFAULT);
             cr.translate(x - size / 2, top);
             cr.scale(s, s);
-            paintRobot(cr, {t, glow: false, body, ...opts});
+            paintRobot(cr, {t, glow: false, body, santa: true, ...opts});
             cr.restore();
         };
         draw(25, LAVENDER, {mode: happy ? 'done' : 'idle', look: 1.2});

@@ -58,6 +58,38 @@ function note(cr, x, y, alpha) {
 
 const smooth = x => x * x * (3 - 2 * x);
 
+const HAT_RED = [0.83, 0.16, 0.18];
+const HAT_SHADE = [0.62, 0.09, 0.12];
+const FUR = [0.97, 0.97, 0.95];
+
+// A Santa hat on the top of the head: red cap flopping to the right, white
+// fur band and pom-pom. Kept inside the 26-unit box (sprites clip at 0).
+function santaHat(cr) {
+    cr.save();
+    // The cap.
+    cr.setSourceRGB(...HAT_RED);
+    cr.moveTo(6.0, 6.0);
+    cr.curveTo(6.6, 2.2, 10.5, 0.6, 14.6, 0.9);
+    cr.curveTo(18.2, 1.1, 20.6, 1.9, 21.6, 3.6);
+    cr.curveTo(20.0, 3.2, 18.6, 3.6, 18.9, 6.0);
+    cr.closePath();
+    cr.fill();
+    // A little shading along the fold.
+    cr.setSourceRGB(...HAT_SHADE);
+    cr.moveTo(15.0, 1.4);
+    cr.curveTo(18.0, 1.6, 20.2, 2.4, 21.2, 3.5);
+    cr.curveTo(19.6, 3.0, 18.0, 3.2, 17.6, 4.6);
+    cr.curveTo(17.0, 3.0, 16.2, 2.0, 15.0, 1.4);
+    cr.fill();
+    // Fur band and pom-pom.
+    cr.setSourceRGB(...FUR);
+    roundedRect(cr, 4.9, 4.8, 16.2, 2.9, 1.4);
+    cr.fill();
+    cr.arc(22.2, 4.2, 1.7, 0, 2 * Math.PI);
+    cr.fill();
+    cr.restore();
+}
+
 export {BODY as ROBOT_ORANGE};
 
 /**
@@ -74,9 +106,10 @@ export {BODY as ROBOT_ORANGE};
  * @param {boolean} [st.sing] - sing along (notes and mouth) whatever the mode
  * @param {boolean} [st.mailman] - postal cap and mail bag
  * @param {boolean} [st.letter] - a letter in the right hand
+ * @param {boolean} [st.santa] - a Santa hat
  */
 export function paintRobot(cr, {t, mode, eyeOpen = 1, wave = -1, look = 0, armSwing = null, glow = true,
-    body = BODY, sing = false, mailman = false, letter = false}) {
+    body = BODY, sing = false, mailman = false, letter = false, santa = false}) {
     const busy = mode === 'working' || mode === 'waiting';
     const singing = mode === 'singing';
     const voice = singing || sing; // notes and an open mouth
@@ -205,6 +238,9 @@ export function paintRobot(cr, {t, mode, eyeOpen = 1, wave = -1, look = 0, armSw
         cr.fill();
         cr.setSourceRGB(...EYE);
     }
+
+    if (santa)
+        santaHat(cr);
 
     // Singing mouth: an "o" that opens and closes with the beat.
     if (voice) {

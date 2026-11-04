@@ -49,7 +49,7 @@ object Art {
     // ---- the robot (robot.js), one still frame ---------------------------
 
     /** Draws the robot in a box of [size] px with its top-left at x, y. */
-    fun robot(c: Canvas, x: Float, y: Float, size: Float, body: Int, state: String, glow: Boolean = true) {
+    fun robot(c: Canvas, x: Float, y: Float, size: Float, body: Int, state: String, glow: Boolean = true, santa: Boolean = true) {
         c.save()
         c.translate(x, y)
         c.scale(size / 26f, size / 26f)
@@ -77,12 +77,37 @@ object Art {
             c.drawCircle(10f, 12f, 1.7f, p)
             c.drawCircle(16f, 12f, 1.7f, p)
         }
+        if (santa) santaHat(c)
         if (state == "waiting") {
             p.color = AMBER
             c.drawRoundRect(RectF(12.2f, -1.5f, 13.8f, 2.1f), 0.8f, 0.8f, p)
             c.drawCircle(13f, 3.3f, 0.85f, p)
         }
         c.restore()
+    }
+
+    /** The Santa hat from robot.js: red cap flopping right, white fur band and pom-pom. */
+    private fun santaHat(c: Canvas) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xFFD42A2E.toInt()
+        c.drawPath(Path().apply {
+            moveTo(6.0f, 6.0f)
+            cubicTo(6.6f, 2.2f, 10.5f, 0.6f, 14.6f, 0.9f)
+            cubicTo(18.2f, 1.1f, 20.6f, 1.9f, 21.6f, 3.6f)
+            cubicTo(20.0f, 3.2f, 18.6f, 3.6f, 18.9f, 6.0f)
+            close()
+        }, p)
+        p.color = 0xFF9E171F.toInt()
+        c.drawPath(Path().apply {
+            moveTo(15.0f, 1.4f)
+            cubicTo(18.0f, 1.6f, 20.2f, 2.4f, 21.2f, 3.5f)
+            cubicTo(19.6f, 3.0f, 18.0f, 3.2f, 17.6f, 4.6f)
+            cubicTo(17.0f, 3.0f, 16.2f, 2.0f, 15.0f, 1.4f)
+            close()
+        }, p)
+        p.color = 0xFFF7F7F2.toInt()
+        c.drawRoundRect(RectF(4.9f, 4.8f, 21.1f, 7.7f), 1.4f, 1.4f, p)
+        c.drawCircle(22.2f, 4.2f, 1.7f, p)
     }
 
     // ---- the night meadow -----------------------------------------------

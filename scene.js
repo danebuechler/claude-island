@@ -745,6 +745,7 @@ class TopBarScene extends St.Widget {
             glow: false,
             body: c.body,
             sing,
+            santa: true,
         });
         cr.$dispose();
     }
