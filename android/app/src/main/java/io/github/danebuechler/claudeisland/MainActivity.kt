@@ -143,7 +143,11 @@ class MainActivity : ComponentActivity() {
         if (data.scheme != "claudeisland") return
         when (data.host) {
             "pair" -> pendingPair = data
-            "open" -> tab = data.lastPathSegment?.takeIf { it in setOf("home", "chat", "settings") } ?: "home"
+            "open" -> {
+                // From a notification about another computer: switch to it first.
+                data.getQueryParameter("pc")?.let { Repo.switchTo(it) }
+                tab = data.lastPathSegment?.takeIf { it in setOf("home", "chat", "settings") } ?: "home"
+            }
         }
     }
 

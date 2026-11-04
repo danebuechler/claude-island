@@ -51,7 +51,8 @@ object Repo {
     private lateinit var app: Context
     private var job: Job? = null
     private val holders = mutableSetOf<String>()
-    private val listeners = mutableListOf<(Snapshot?, Snapshot) -> Unit>()
+    private val listeners = mutableListOf<(Secrets.Pairing, Snapshot?, Snapshot) -> Unit>()
+    private val watchers = mutableMapOf<String, Job>() // the other computers, by slot
     private var weekAt = 0L
 
     fun init(context: Context) {
@@ -62,7 +63,11 @@ object Repo {
         flow.value = UiState(link = if (p == null) Link.UNPAIRED else Link.CONNECTING, pairing = p, computers = Secrets.all(app))
     }
 
-    fun onSnapshot(listener: (Snapshot?, Snapshot) -> Unit) = synchronized(listeners) { listeners.add(listener) }
+    /** Every snapshot from every paired computer (for notifications). */
+    fun onSnapshot(listener: (Secrets.Pairing, Snapshot?, Snapshot) -> Unit) = synchronized(listeners) { listeners.add(listener) }
+
+    private fun emit(p: Secrets.Pairing, before: Snapshot?, now: Snapshot) =
+        synchronized(listeners) { listeners.toList() }.forEach { it(p, before, now) }
 
     @Synchronized fun hold(who: String) {
         holders.add(who)
@@ -75,11 +80,56 @@ object Repo {
             job?.cancel()
             job = null
         }
+        syncWatchers()
     }
 
     @Synchronized private fun ensureRunning() {
+        syncWatchers()
         if (job?.isActive == true || holders.isEmpty() || flow.value.pairing == null) return
         job = scope.launch { loop() }
+    }
+
+    /**
+     * Besides the computer in use, keep a light watch on every other paired
+     * computer (one long poll each), so their requests and questions come
+     * through as notifications too.
+     */
+    @Synchronized private fun syncWatchers() {
+        val want = if (holders.isEmpty()) emptyList()
+        else Secrets.all(app).filter { it.slot != flow.value.pairing?.slot }
+        val slots = want.map { it.slot }.toSet()
+        watchers.keys.filter { it !in slots }.forEach { watchers.remove(it)?.cancel() }
+        for (p in want) if (watchers[p.slot]?.isActive != true) watchers[p.slot] = scope.launch { watch(p) }
+    }
+
+    private suspend fun watch(start: Secrets.Pairing) {
+        var p = start
+        var before: Snapshot? = null // kept across reconnects, so nothing new is missed
+        var backoff = 5000L
+        while (scope.isActive) {
+            try {
+                val api = Api(p.url, p.token)
+                var snap = api.state()
+                emit(p, before, snap)
+                before = snap
+                backoff = 5000L
+                while (true) {
+                    val v = api.waitForChange(snap.version)
+                    if (v != snap.version) {
+                        snap = api.state()
+                        emit(p, before, snap)
+                        before = snap
+                    }
+                }
+            } catch (e: ApiException) {
+                if (e.code == 401) return // unpaired on that computer
+                if (e.code in setOf(502, 503, 530)) followRelay(p)?.let { p = it; continue }
+            } catch (e: IOException) {
+                followRelay(p)?.let { p = it; continue }
+            }
+            delay(backoff)
+            backoff = (backoff * 2).coerceAtMost(120000L)
+        }
     }
 
     private suspend fun loop() {
@@ -116,14 +166,14 @@ object Repo {
                 } else {
                     android.util.Log.w("ClaudeIsland", "laptop answered HTTP ${e.code}: ${e.message}")
                     // Cloudflare answers 530 for a tunnel that's gone: look for the new address.
-                    if (e.code in setOf(502, 503, 530) && followRelay(p)) continue
+                    if (e.code in setOf(502, 503, 530) && followRelay(p) != null) continue
                     offline(e.message)
                     delay(backoff)
                 }
             } catch (e: IOException) {
                 if (stale()) return
                 android.util.Log.w("ClaudeIsland", "can't reach the laptop: ${e.javaClass.simpleName}: ${e.message}")
-                if (followRelay(p)) continue
+                if (followRelay(p) != null) continue
                 offline(null)
                 delay(backoff)
                 backoff = (backoff * 2).coerceAtMost(30000L)
@@ -131,24 +181,29 @@ object Repo {
         }
     }
 
-    private var relayCheckedAt = 0L
+    private val relayCheckedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /**
-     * The laptop's tunnel restarted with a new address? Read it from this
-     * phone's encrypted board and switch to it. True if the address changed.
+     * A computer's tunnel restarted with a new address? Read it from this
+     * phone's encrypted board for it. The updated pairing if the address
+     * changed, else null.
      */
-    private fun followRelay(p: Secrets.Pairing): Boolean {
-        val topic = p.relayTopic ?: return false
-        val key = p.relayKey ?: return false
-        if (System.currentTimeMillis() - relayCheckedAt < 15000) return false
-        relayCheckedAt = System.currentTimeMillis()
-        val (url, t) = runCatching { Relay.latest(topic, key, p.addressTime) }.getOrNull() ?: return false
+    private fun followRelay(p: Secrets.Pairing): Secrets.Pairing? {
+        val topic = p.relayTopic ?: return null
+        val key = p.relayKey ?: return null
+        if (System.currentTimeMillis() - (relayCheckedAt[p.slot] ?: 0L) < 15000) return null
+        relayCheckedAt[p.slot] = System.currentTimeMillis()
+        val (url, t) = runCatching { Relay.latest(topic, key, p.addressTime) }.getOrNull() ?: return null
         val moved = url != p.url
         val updated = p.copy(url = url, addressTime = t)
+        if (Secrets.all(app).none { it.slot == p.slot }) return null // unpaired meanwhile
         Secrets.save(app, updated)
-        flow.update { it.copy(pairing = updated, computers = Secrets.all(app), link = if (moved) Link.CONNECTING else it.link) }
-        if (moved) relayCheckedAt = 0
-        return moved
+        flow.update {
+            if (it.pairing?.slot == p.slot) it.copy(pairing = updated, computers = Secrets.all(app), link = if (moved) Link.CONNECTING else it.link)
+            else it.copy(computers = Secrets.all(app))
+        }
+        if (moved) relayCheckedAt.remove(p.slot)
+        return if (moved) updated else null
     }
 
     /** Phones paired before address updates existed get their board now. */
@@ -186,7 +241,7 @@ object Repo {
     private fun publish(snap: Snapshot) {
         val before = flow.value.snap
         flow.update { it.copy(link = Link.ONLINE, problem = null, snap = snap, chatRunning = snap.chatRunning) }
-        synchronized(listeners) { listeners.toList() }.forEach { it(before, snap) }
+        flow.value.pairing?.let { emit(it, before, snap) }
         updateWidgets()
     }
 
@@ -205,6 +260,13 @@ object Repo {
     }
 
     suspend fun answer(id: String, choice: String) = run { it.answer(id, choice) }
+
+    /** Answer a request from a notification, on whichever computer it came from. */
+    suspend fun answerOn(slot: String?, id: String, choice: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        val p = Secrets.all(app).firstOrNull { it.slot == slot } ?: flow.value.pairing
+            ?: return@withContext Result.failure(IOException("Not paired"))
+        runCatching { Api(p.url, p.token).answer(id, choice) }
+    }
     suspend fun answerQuestions(id: String, answers: Map<String, String>) = run { it.answerQuestions(id, answers) }
     suspend fun diff(sid: String, file: String) = run { it.diff(sid, file) }
 
@@ -287,7 +349,7 @@ object Repo {
         if (p != null) Secrets.setActive(app, p.slot)
         flow.value = UiState(link = if (p == null) Link.UNPAIRED else Link.CONNECTING, pairing = p, computers = Secrets.all(app))
         weekAt = 0
-        relayCheckedAt = 0
+        relayCheckedAt.clear()
         updateWidgets()
         ensureRunning()
     }
@@ -305,5 +367,6 @@ object Repo {
         Secrets.remove(app, p.slot)
         if (p.slot == flow.value.pairing?.slot) use(Secrets.load(app))
         else flow.update { it.copy(computers = Secrets.all(app)) }
+        syncWatchers()
     }
 }

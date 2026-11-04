@@ -39,7 +39,7 @@ class LiveService : Service() {
         }
         val n = NotificationCompat.Builder(this, Notify.CH_LIVE)
             .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle("Connected to $host")
+            .setContentTitle(Repo.state.value.computers.size.let { if (it > 1) "Watching $it computers" else "Connected to $host" })
             .setContentText("Claude's requests will show up here")
             .setOngoing(true)
             .setSilent(true)
@@ -86,7 +86,7 @@ class ActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
-                runBlocking { Repo.answer(id, choice) }
+                runBlocking { Repo.answerOn(intent.getStringExtra("pc"), id, choice) }
             } finally {
                 pending.finish()
             }
