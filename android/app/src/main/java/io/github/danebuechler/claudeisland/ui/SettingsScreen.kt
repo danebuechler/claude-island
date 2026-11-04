@@ -33,14 +33,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +60,7 @@ import io.github.danebuechler.claudeisland.Repo
 import io.github.danebuechler.claudeisland.Settings
 import io.github.danebuechler.claudeisland.UiState
 import io.github.danebuechler.claudeisland.widget.IslandWidget
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -71,6 +70,7 @@ fun SettingsScreen(ui: UiState, s: Settings, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var confirmUnpair by remember { mutableStateOf(false) }
     fun set(change: (Settings) -> Settings) = Prefs.update(context, change)
+    fun refreshWidgets() = scope.launch(Dispatchers.Default) { runCatching { IslandWidget.refreshAll(context) } }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 20.dp, top = 6.dp))
@@ -85,24 +85,42 @@ fun SettingsScreen(ui: UiState, s: Settings, modifier: Modifier = Modifier) {
 
         Group("Appearance") {
             Label("Theme")
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEachIndexed { i, (k, label) ->
-                    SegmentedButton(
-                        selected = s.themeMode == k, onClick = { set { it.copy(themeMode = k) } },
-                        shape = SegmentedButtonDefaults.itemShape(i, 3),
-                    ) { Text(label) }
-                }
+            Choices(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), s.themeMode) { k -> set { it.copy(themeMode = k) } }
+            if (s.themeMode != "light") {
+                Toggle("Pure black", "A black background in dark mode, easy on OLED screens", s.blackDark) { v -> set { it.copy(blackDark = v) } }
             }
             Toggle("Use my phone's colours", "Material You colours from your wallpaper", s.phoneColours) { v -> set { it.copy(phoneColours = v) } }
             if (!s.phoneColours) {
-                Label("Accent colour")
+                Label("Accent colour · ${Palette.accents.getOrNull(s.accent)?.name ?: ""}")
                 Swatches(Palette.accents.map { it.color }, s.accent) { i -> set { it.copy(accent = i) } }
             }
-            Label("His colour (the one who types)")
-            Swatches(Palette.robots.map { it.color }, s.heroColour, robots = true) { i -> set { it.copy(heroColour = i) } }
-            Label("Her colour (the one who cooks)")
-            Swatches(Palette.robots.map { it.color }, s.mateColour, robots = true) { i -> set { it.copy(mateColour = i) } }
+            Label("Text size")
+            Choices(listOf(0.9f to "Small", 1f to "Default", 1.15f to "Large", 1.3f to "Largest"), s.textSize) { v -> set { it.copy(textSize = v) } }
+            Label("Title font")
+            Choices(listOf("classic" to "Classic", "modern" to "Modern", "typewriter" to "Typewriter"), s.font) { k -> set { it.copy(font = k) } }
+            Label("Corners")
+            Choices(listOf("round" to "Round", "soft" to "Soft", "square" to "Square"), s.corners) { k -> set { it.copy(corners = k) } }
+        }
+
+        Group("Robots and banner") {
+            Label("His colour (the one who types) · ${Palette.robots.getOrNull(s.heroColour)?.name ?: ""}")
+            Swatches(Palette.robots.map { it.color }, s.heroColour, robots = true) { i -> set { it.copy(heroColour = i) }; refreshWidgets() }
+            Label("Her colour (the one who cooks) · ${Palette.robots.getOrNull(s.mateColour)?.name ?: ""}")
+            Swatches(Palette.robots.map { it.color }, s.mateColour, robots = true) { i -> set { it.copy(mateColour = i) }; refreshWidgets() }
             Toggle("Meadow banner", "The sky, grass and robots at the top of Home", s.nightBanner) { v -> set { it.copy(nightBanner = v) } }
+            if (s.nightBanner) {
+                Label("Sky")
+                Choices(listOf("auto" to "Follow theme", "night" to "Night", "day" to "Day"), s.sky) { k -> set { it.copy(sky = k) } }
+            }
+            Toggle("Holiday look", "Snow, Christmas lights and Santa hats in the app and widgets", s.holiday) { v -> set { it.copy(holiday = v) }; refreshWidgets() }
+        }
+
+        Group("Chat") {
+            Label("Claude's replies")
+            Choices(listOf("bubbles" to "In bubbles", "plain" to "Plain text"), s.bubbles) { k -> set { it.copy(bubbles = k) } }
+            Toggle("Robot beside replies", null, s.chatRobots) { v -> set { it.copy(chatRobots = v) } }
+            Label("Open the app on")
+            Choices(listOf("home" to "Home", "chat" to "Chat"), s.startTab) { k -> set { it.copy(startTab = k) } }
         }
 
         Group("Home") {
@@ -111,7 +129,10 @@ fun SettingsScreen(ui: UiState, s: Settings, modifier: Modifier = Modifier) {
         }
 
         Group("Widgets") {
-            Toggle("Holiday look", "Snow, Christmas lights and Santa hats in the app and widgets", s.holiday) { v -> set { it.copy(holiday = v) } }
+            Label("Lock-screen widget background")
+            Choices(listOf("dark" to "Dark", "glass" to "Glass", "clear" to "Clear"), s.lockStyle) { k -> set { it.copy(lockStyle = k) }; refreshWidgets() }
+            Label("Usage rings")
+            Choices(listOf("blue" to "Light blue", "accent" to "Accent", "white" to "White"), s.lockRing) { k -> set { it.copy(lockRing = k) }; refreshWidgets() }
             Text("The widgets update as Claude changes while Stay connected is on. Island Lock goes on the lock screen with Good Lock's LockStar.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp))
@@ -158,9 +179,23 @@ fun SettingsScreen(ui: UiState, s: Settings, modifier: Modifier = Modifier) {
 private fun Group(title: String, content: @Composable () -> Unit) {
     SectionLabel(title)
     Card(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth(), shape = cardShape(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) { Column(Modifier.padding(16.dp)) { content() } }
+}
+
+/** A row of choices that wraps onto more lines when the text is large, so no word is cut off. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> Choices(options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (k, label) ->
+            FilterChip(
+                selected = selected == k, onClick = { onPick(k) }, label = { Text(label) },
+                leadingIcon = if (selected == k) { { Icon(Icons.Filled.Check, null, Modifier.size(16.dp)) } } else null,
+            )
+        }
+    }
 }
 
 @Composable
@@ -208,7 +243,7 @@ fun PairScreen(error: String?, busy: Boolean, onPair: (String) -> Unit, modifier
     val island = LocalIsland.current
     var link by remember { mutableStateOf("") }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        MeadowBanner(island.hero, island.mate, "idle", night = island.dark, height = 200.dp)
+        MeadowBanner(island.hero, island.mate, "idle", night = island.sky, height = 200.dp)
         Column(Modifier.padding(24.dp)) {
             Text("Claude Island", style = MaterialTheme.typography.headlineSmall)
             Text("Your robots, your Claude Code sessions and approvals, on your phone, from anywhere.",

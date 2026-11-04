@@ -55,6 +55,12 @@ object IslandWidget {
         val hero = Palette.robots.getOrElse(s.heroColour) { Palette.robots[0] }.color.toArgb()
         val mate = Palette.robots.getOrElse(s.mateColour) { Palette.robots[1] }.color.toArgb()
         Art.holiday = s.holiday
+        Art.lockStyle = s.lockStyle
+        Art.ring = when (s.lockRing) {
+            "accent" -> Palette.accents.getOrElse(s.accent) { Palette.accents[0] }.color.toArgb()
+            "white" -> 0xFFFFFFFF.toInt()
+            else -> Art.LOCK_BLUE
+        }
         // The launcher's reported size (portrait: min width × max height);
         // launchers that report none (Niagara) get the design size.
         val o: Bundle = mgr.getAppWidgetOptions(id)

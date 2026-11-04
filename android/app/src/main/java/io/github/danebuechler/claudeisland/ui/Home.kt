@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -101,7 +103,7 @@ fun HomeScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
                 Card(
                     Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = cardShape(),
                 ) {
                     sessions.drop(1).forEachIndexed { i, s ->
                         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -137,7 +139,7 @@ private fun StatusLine(ui: UiState) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
             Spacer(Modifier.width(8.dp))
             Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                modifier = Modifier.weight(1f))
             if (ui.link == Link.ONLINE) Text("$running running", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ui.problem?.let {
@@ -152,22 +154,25 @@ private fun HeroCard(lead: Session?, status: String, island: IslandColors, onDif
     val state = lead?.state ?: status
     Card(
         Modifier.padding(horizontal = 12.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = cardShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Box {
             if (island.nightBanner) {
-                MeadowBanner(island.hero, island.mate, state, night = island.dark, height = 150.dp)
+                MeadowBanner(island.hero, island.mate, state, night = island.sky, height = 150.dp)
             }
-            Row(Modifier.padding(20.dp).height(110.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(20.dp).heightIn(min = 110.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!island.nightBanner) {
                     Robot(island.hero, state, size = 72.dp)
                     Spacer(Modifier.width(16.dp))
                 }
                 Column {
-                    val onBanner = if (island.nightBanner && island.dark) Color.White else MaterialTheme.colorScheme.onSurface
-                    Text(lead?.name ?: "Claude Code", style = MaterialTheme.typography.titleLarge, color = onBanner,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val onBanner = when {
+                        !island.nightBanner -> MaterialTheme.colorScheme.onSurface
+                        island.sky -> Color.White
+                        else -> Color(0xFF1B1C22) // dark text on the day sky
+                    }
+                    Text(lead?.name ?: "Claude Code", style = MaterialTheme.typography.titleLarge, color = onBanner, maxLines = 2)
                     Text(if (lead?.name == "Quick ask") "From Claude Island" else "Claude Code",
                         style = MaterialTheme.typography.bodySmall, color = onBanner.copy(alpha = 0.7f))
                     Text(stateText[state] ?: state, style = MaterialTheme.typography.titleMedium, color = onBanner)
@@ -205,7 +210,7 @@ private fun SessionDetails(s: Session, onDiff: (Session, Edit) -> Unit) {
             val current = i == s.steps.lastIndex && s.state == "working"
             Text("${if (current) "▸" else "·"} $step", style = MaterialTheme.typography.bodySmall,
                 color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 1.dp))
+                maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 1.dp))
         }
         if (s.edits.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -238,7 +243,7 @@ private fun TeamRow(s: Session, color: Color, onDiff: (Edit) -> Unit) {
             Robot(color, s.state, size = 34.dp, glow = false)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.name, style = MaterialTheme.typography.titleSmall)
                 Text(stateText[s.state] ?: s.state, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box(Modifier.size(8.dp).clip(CircleShape).background(stateColor(s.state)))
@@ -246,7 +251,7 @@ private fun TeamRow(s: Session, color: Color, onDiff: (Edit) -> Unit) {
         AnimatedVisibility(open) {
             Column(Modifier.padding(top = 8.dp, start = 46.dp)) {
                 if (s.prompt.isNotEmpty()) Text("“${s.prompt}”", style = MaterialTheme.typography.bodySmall)
-                s.steps.takeLast(4).forEach { Text("· $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                s.steps.takeLast(4).forEach { Text("· $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 s.edits.forEach { e -> EditRow(e) { onDiff(e) } }
             }
         }
@@ -255,14 +260,14 @@ private fun TeamRow(s: Session, color: Color, onDiff: (Edit) -> Unit) {
 
 @Composable
 fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp))
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp))
 }
 
 @Composable
 private fun UsageCard(session: Limit?, week: Limit?) {
     Card(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth(), shape = cardShape(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(18.dp)) {
@@ -315,7 +320,7 @@ private fun weekRange(w: Week): String {
 @Composable
 private fun WeekCard(w: Week) {
     Card(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth(), shape = cardShape(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
@@ -334,7 +339,9 @@ private fun WeekCard(w: Week) {
 private fun WeekRow(label: String, value: String) {
     Row(Modifier.padding(vertical = 4.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(12.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.widthIn(max = 190.dp))
     }
 }
 

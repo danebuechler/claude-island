@@ -68,7 +68,7 @@ fun ApprovalCard(a: Approval, modifier: Modifier = Modifier) {
         }
     }
     Card(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        modifier.fillMaxWidth(), shape = cardShape(),
         colors = CardDefaults.cardColors(containerColor = Palette.amber.copy(alpha = 0.10f)),
         border = BorderStroke(1.5.dp, Palette.amber.copy(alpha = 0.55f)),
     ) {
@@ -129,7 +129,7 @@ fun QuestionCard(a: Approval, modifier: Modifier = Modifier) {
     }
 
     Card(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+        modifier.fillMaxWidth(), shape = cardShape(),
         colors = CardDefaults.cardColors(containerColor = Palette.lavender.copy(alpha = 0.10f)),
         border = BorderStroke(1.5.dp, Palette.lavender.copy(alpha = 0.6f)),
     ) {

@@ -48,6 +48,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Prefs.load(this)
+        if (savedInstanceState == null) tab = Prefs.settings.value.startTab
         handle(intent)
         setContent {
             val settings by Prefs.settings.collectAsStateWithLifecycle()

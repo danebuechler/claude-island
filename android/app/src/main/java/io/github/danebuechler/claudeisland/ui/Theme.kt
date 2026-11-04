@@ -11,7 +11,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +48,11 @@ object Palette {
         Choice("Meadow", green),
         Choice("Rose", Color(0xFFE2557A)),
         Choice("Sunflower", amber),
+        Choice("Teal", teal),
+        Choice("Indigo", Color(0xFF7C83FD)),
+        Choice("Coral", Color(0xFFFF7F6B)),
+        Choice("Mint", Color(0xFF63C9A6)),
+        Choice("Slate", Color(0xFF9AA2B8)),
     )
 
     val robots = listOf(
@@ -65,7 +75,15 @@ data class IslandColors(
     val mate: Color,
     val accent: Color,
     val holiday: Boolean = false,  // snow, Christmas lights and Santa hats
+    val corner: Dp = 18.dp,        // card corners (Settings → Corners)
+    val sky: Boolean = true,       // the banner's sky is night (true) or day
+    val bubbles: Boolean = true,   // Claude's chat replies in bubbles (false: plain text)
+    val chatRobots: Boolean = true,
 )
+
+/** A card's shape, following Settings → Corners. */
+@Composable
+fun cardShape(extra: Dp = 0.dp) = RoundedCornerShape(LocalIsland.current.corner + extra)
 
 val LocalIsland = staticCompositionLocalOf {
     IslandColors(true, true, Palette.orange, Palette.lavender, Palette.orange)
@@ -123,16 +141,29 @@ private fun Color.compositeOver(bg: Color): Color {
     return Color(red * a + bg.red * (1 - a), green * a + bg.green * (1 - a), blue * a + bg.blue * (1 - a), 1f)
 }
 
-private val Display = FontFamily.Serif // the dropdown's title uses a serif face
-
-private val typography = Typography().let { t ->
+/** Titles in the chosen face: serif like the dropdown's (classic), sans (modern) or monospace (typewriter). */
+private fun typography(font: String) = Typography().let { t ->
+    val display = when (font) {
+        "modern" -> FontFamily.SansSerif
+        "typewriter" -> FontFamily.Monospace
+        else -> FontFamily.Serif
+    }
     t.copy(
-        headlineSmall = t.headlineSmall.copy(fontFamily = Display, fontWeight = FontWeight.Medium),
-        titleLarge = t.titleLarge.copy(fontFamily = Display, fontWeight = FontWeight.Medium),
+        headlineSmall = t.headlineSmall.copy(fontFamily = display, fontWeight = FontWeight.Medium),
+        titleLarge = t.titleLarge.copy(fontFamily = display, fontWeight = FontWeight.Medium),
         titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        labelLarge = t.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
         labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.3.sp),
     )
 }
+
+/** Pure black backgrounds for dark mode, keeping the cards just off black. */
+private fun ColorScheme.black() = copy(
+    background = Color.Black, surface = Color.Black,
+    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0A0A0C),
+    surfaceContainer = Color(0xFF131418), surfaceContainerHigh = Color(0xFF1B1C21),
+    surfaceContainerHighest = Color(0xFF24252B), surfaceVariant = Color(0xFF131418),
+)
 
 @Composable
 fun IslandTheme(settings: Settings, content: @Composable () -> Unit) {
@@ -143,12 +174,13 @@ fun IslandTheme(settings: Settings, content: @Composable () -> Unit) {
     }
     val accent = Palette.accents.getOrElse(settings.accent) { Palette.accents[0] }.color
     val context = LocalContext.current
-    val scheme = when {
+    val base = when {
         settings.phoneColours && dark -> dynamicDarkColorScheme(context)
         settings.phoneColours -> dynamicLightColorScheme(context)
         dark -> islandDark(accent)
         else -> islandLight(accent)
     }
+    val scheme = if (dark && settings.blackDark) base.black() else base
     val island = IslandColors(
         nightBanner = settings.nightBanner,
         dark = dark,
@@ -156,8 +188,17 @@ fun IslandTheme(settings: Settings, content: @Composable () -> Unit) {
         mate = Palette.robots.getOrElse(settings.mateColour) { Palette.robots[1] }.color,
         accent = scheme.primary,
         holiday = settings.holiday,
+        corner = when (settings.corners) { "square" -> 6.dp; "soft" -> 12.dp; else -> 20.dp },
+        sky = when (settings.sky) { "night" -> true; "day" -> false; else -> dark },
+        bubbles = settings.bubbles != "plain",
+        chatRobots = settings.chatRobots,
     )
-    androidx.compose.runtime.CompositionLocalProvider(LocalIsland provides island) {
-        MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+    // Text size: scales every piece of text on top of the phone's own font size.
+    val density = LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalIsland provides island,
+        LocalDensity provides Density(density.density, density.fontScale * settings.textSize),
+    ) {
+        MaterialTheme(colorScheme = scheme, typography = typography(settings.font), content = content)
     }
 }

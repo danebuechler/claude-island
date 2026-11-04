@@ -402,13 +402,18 @@ object Art {
     // in the clock's light blue, and the robots.
 
     const val LOCK_BLUE = 0xFFA6D8F5.toInt()
-    private const val LOCK_TRACK = 0xFF3A4652.toInt()
+
+    /** Settings → Widgets: the lock widget's background (dark, glass, clear) and ring colour. */
+    @Volatile var lockStyle = "dark"
+    @Volatile var ring = LOCK_BLUE
+    private val lockAlpha get() = when (lockStyle) { "glass" -> 0.45f; "clear" -> 0f; else -> 0.85f }
+    private val lockTrack get() = if (lockStyle == "dark") 0xFF3A4652.toInt() else 0x66FFFFFF
 
     fun lock(w: Int, h: Int, d: Float, data: WidgetData, hero: Int, mate: Int): Bitmap {
         if (w > h * 1.8f) return lockWide(w, h, d, data, hero, mate)
         val (b, c) = canvasFor(w, h)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = 0xD91B2026.toInt()
+        p.color = withAlpha(0xFF1B2026.toInt(), lockAlpha)
         val radius = min(min(w, h) * 0.22f, 26 * d)
         c.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, p)
 
@@ -430,7 +435,7 @@ object Art {
         robot(c, cx - bot * 0.98f, y + bot * 0.1f, bot * 0.86f, mate, "idle", false)
         robot(c, cx - bot * 0.08f, y, bot, hero, data.mood)
         y += bot + gap + big * 0.8f
-        text(c, word, cx, y, big, if (data.mood == "waiting") AMBER else LOCK_BLUE, medium, align = Paint.Align.CENTER)
+        text(c, word, cx, y, big, if (data.mood == "waiting") AMBER else this.ring, medium, align = Paint.Align.CENTER)
         y += big * 0.2f + gap * 0.5f + small * 0.85f
         text(c, sub, cx, y, small, 0xCCFFFFFF.toInt(), regular, align = Paint.Align.CENTER)
         y += small * 0.15f + gap * 1.3f + ring / 2
@@ -456,7 +461,8 @@ object Art {
         val radius = min(w, h) * 0.22f
         clipCard(c, r, radius)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), 0xEB0B0D18.toInt(), 0xEB1B2450.toInt(), Shader.TileMode.CLAMP)
+        val sky = min(1f, lockAlpha * 1.08f)
+        p.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), withAlpha(0xFF0B0D18.toInt(), sky), withAlpha(0xFF1B2450.toInt(), sky), Shader.TileMode.CLAMP)
         c.drawRect(r, p)
         p.shader = null
 
@@ -482,7 +488,7 @@ object Art {
         // Claude's state and whether the laptop is reachable.
         val word = stateWord(data.mood)
         val big = fit(word, 100 * u, 16 * u, medium)
-        text(c, word, 60 * u, 29 * u, big, if (data.mood == "waiting") AMBER else LOCK_BLUE, medium, align = Paint.Align.CENTER, shadow = true)
+        text(c, word, 60 * u, 29 * u, big, if (data.mood == "waiting") AMBER else ring, medium, align = Paint.Align.CENTER, shadow = true)
         val sub = lockSub(data)
         text(c, sub, 60 * u, 41 * u, fit(sub, 100 * u, 10 * u, regular), 0xD9FFFFFF.toInt(), regular, align = Paint.Align.CENTER, shadow = true)
         // The usage rings.
@@ -613,7 +619,7 @@ object Art {
         val r = RectF(0f, 0f, w.toFloat(), h.toFloat())
         val radius = min(h / 2f, 30 * d)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = 0xD91B2026.toInt()
+        p.color = withAlpha(0xFF1B2026.toInt(), lockAlpha)
         c.drawRoundRect(r, radius, radius, p)
 
         val pad = 12 * d
@@ -627,7 +633,7 @@ object Art {
         val textRight = w - pad - robots * 1.9f
         val word = Art.stateWord(data.mood)
         val big = fit(word, textRight - tx, min(22 * d, h * 0.3f), medium)
-        text(c, word, tx, cy - 1 * d, big, if (data.mood == "waiting") AMBER else LOCK_BLUE, medium)
+        text(c, word, tx, cy - 1 * d, big, if (data.mood == "waiting") AMBER else this.ring, medium)
         val sub = lockSub(data)
         text(c, sub, tx, cy + big * 0.85f, fit(sub, textRight - tx, 11.5f * d, regular), 0xCCFFFFFF.toInt(), regular)
 
@@ -646,14 +652,15 @@ object Art {
             strokeWidth = stroke
             strokeCap = Paint.Cap.ROUND
         }
-        p.color = LOCK_TRACK
+        p.color = lockTrack
         c.drawArc(oval, 135f, 270f, false, p)
         if (pct != null && pct > 0) {
-            p.color = if (pct >= 80) AMBER else LOCK_BLUE
+            p.color = if (pct >= 80) AMBER else ring
             c.drawArc(oval, 135f, 270f * pct.coerceIn(0, 100) / 100f, false, p)
         }
-        text(c, label, cx, cy - size * 0.02f, size * 0.2f, LOCK_BLUE, medium, align = Paint.Align.CENTER)
-        text(c, pct?.toString() ?: "–", cx, cy + size * 0.27f, size * 0.24f, 0xFFFFFFFF.toInt(), regular, align = Paint.Align.CENTER)
+        val shadow = lockStyle != "dark" // keeps the numbers readable over the wallpaper
+        text(c, label, cx, cy - size * 0.02f, size * 0.2f, ring, medium, align = Paint.Align.CENTER, shadow = shadow)
+        text(c, pct?.toString() ?: "–", cx, cy + size * 0.27f, size * 0.24f, 0xFFFFFFFF.toInt(), regular, align = Paint.Align.CENTER, shadow = shadow)
     }
 
     private fun thinBar(c: Canvas, label: String, pct: Int?, left: Float, y: Float, right: Float, d: Float) {

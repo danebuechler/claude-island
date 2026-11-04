@@ -9,6 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +32,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
@@ -58,7 +60,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.danebuechler.claudeisland.Link
@@ -76,6 +77,7 @@ import java.util.Locale
 val MODELS = listOf("opus" to "Opus", "sonnet" to "Sonnet", "haiku" to "Haiku")
 val EFFORTS = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -108,21 +110,22 @@ fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
     }
 
     Column(modifier.fillMaxSize().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(ui.chatTitle ?: "Chat", style = MaterialTheme.typography.headlineSmall, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Chat", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             IconButton(onClick = { showList = true }) { Icon(Icons.AutoMirrored.Filled.List, "All chats") }
             TextButton(onClick = { newChat() }, enabled = !ui.chatRunning) {
-                Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.size(4.dp)); Text("New chat")
+                Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(4.dp)); Text("New")
             }
         }
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The open chat's full title, wrapped rather than cut short.
+        Text(ui.chatTitle ?: "New chat", style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp))
+        // Model and effort; the chips wrap onto more lines when the text is large.
+        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MODELS.forEach { (k, label) ->
                 FilterChip(settings.chatModel == k, { Prefs.update(context) { it.copy(chatModel = k) } }, { Text(label) })
             }
-            Spacer(Modifier.weight(1f))
-        }
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.width(6.dp))
             EFFORTS.forEach { (k, label) ->
                 FilterChip(settings.chatEffort == k, { Prefs.update(context) { it.copy(chatEffort = k) } }, { Text(label) })
             }
@@ -141,17 +144,29 @@ fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
             }
             items(ui.chat) { m ->
                 val mine = m.role == "user"
-                Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                    SelectionContainer {
-                        Text(
-                            if (mine) AnnotatedString(m.text) else markdown(m.text),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (m.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.widthIn(max = 320.dp)
-                                .clip(RoundedCornerShape(18.dp, 18.dp, if (mine) 4.dp else 18.dp, if (mine) 18.dp else 4.dp))
-                                .background(if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                        )
+                val r = island.corner
+                val color = if (m.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                if (mine) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        SelectionContainer {
+                            Text(m.text, style = MaterialTheme.typography.bodyMedium,
+                                color = if (m.error) color else MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(r, r, 4.dp, r))
+                                    .background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 14.dp, vertical = 10.dp))
+                        }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        if (island.chatRobots) {
+                            Robot(island.hero, "idle", size = 30.dp, glow = false)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        SelectionContainer(Modifier.weight(1f, fill = !island.bubbles)) {
+                            Text(markdown(m.text), style = MaterialTheme.typography.bodyMedium, color = color,
+                                modifier = if (island.bubbles) Modifier.clip(RoundedCornerShape(r, r, r, 4.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 14.dp, vertical = 10.dp)
+                                else Modifier.padding(top = 4.dp))
+                        }
                     }
                 }
             }
@@ -215,8 +230,11 @@ private fun ChatList(
     Column(modifier.fillMaxSize().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-            Text("Chats on $host", style = MaterialTheme.typography.headlineSmall, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text("Chats", style = MaterialTheme.typography.headlineSmall)
+                Text("on $host" + (chats?.let { " · ${it.size}" } ?: ""), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             TextButton(onClick = onNew, enabled = !busy) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(4.dp)); Text("New")
             }
@@ -243,7 +261,7 @@ private fun ChatList(
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
             items(chats.orEmpty(), key = { it.id }) { c ->
                 ListItem(
-                    headlineContent = { Text(c.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    headlineContent = { Text(c.title) },
                     supportingContent = {
                         Text(listOf(c.place, ago(c.updated)).filter { it.isNotEmpty() }.joinToString(" · ") +
                             if (opening == c.id) " · opening…" else "")
