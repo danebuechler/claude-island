@@ -34,6 +34,7 @@ data class UiState(
     val week: Week? = null,
     val chat: List<ChatMessage> = emptyList(),
     val chatRunning: Boolean = false,
+    val chatTitle: String? = null,
 )
 
 /**
@@ -181,8 +182,8 @@ object Repo {
     }
 
     private fun refreshChat(api: Api) {
-        runCatching { api.chat() }.onSuccess { (messages, running) ->
-            flow.update { it.copy(chat = messages, chatRunning = running) }
+        runCatching { api.chat() }.onSuccess { c ->
+            flow.update { it.copy(chat = c.messages, chatRunning = c.running, chatTitle = c.title) }
         }
     }
 
@@ -206,8 +207,17 @@ object Repo {
 
     suspend fun stopChat() = run { it.stopChat() }
     suspend fun clearChat(): Result<Unit> {
-        flow.update { it.copy(chat = emptyList()) }
+        flow.update { it.copy(chat = emptyList(), chatTitle = null) }
         return run { it.clearChat() }
+    }
+
+    /** Every Claude Code chat on the laptop, newest first. */
+    suspend fun chats(query: String = "") = run { it.chats(query) }
+
+    /** Switch to an earlier chat and load where it left off. */
+    suspend fun openChat(id: String): Result<Unit> = run { a ->
+        a.openChat(id)
+        refreshChat(a)
     }
 
     suspend fun loadWeek(force: Boolean = false) {

@@ -27,6 +27,8 @@ class Api(private val base: String, private val token: String?) {
     fun waitForChange(since: Long): Long = call("GET", "/v1/wait?since=$since", timeoutMs = 40000).optLong("version")
     fun week() = parseWeek(call("GET", "/v1/week", timeoutMs = 60000))
     fun chat() = parseChat(call("GET", "/v1/chat"))
+    fun chats(query: String) = parseChats(call("GET", "/v1/chats?q=${Uri.encode(query)}", timeoutMs = 30000))
+    fun openChat(id: String) { call("POST", "/v1/chat/open", JSONObject().put("id", id)) }
 
     fun diff(sid: String, file: String): List<String> {
         val o = call("GET", "/v1/diff?sid=${Uri.encode(sid)}&file=${Uri.encode(file)}")

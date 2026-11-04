@@ -3,7 +3,9 @@ package io.github.danebuechler.claudeisland.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,13 +24,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -50,6 +58,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.danebuechler.claudeisland.Link
@@ -57,7 +66,12 @@ import io.github.danebuechler.claudeisland.Prefs
 import io.github.danebuechler.claudeisland.Repo
 import io.github.danebuechler.claudeisland.Settings
 import io.github.danebuechler.claudeisland.UiState
+import io.github.danebuechler.claudeisland.net.PastChat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 val MODELS = listOf("opus" to "Opus", "sonnet" to "Sonnet", "haiku" to "Haiku")
 val EFFORTS = listOf("low" to "Low", "medium" to "Medium", "high" to "High")
@@ -71,12 +85,34 @@ fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
     var error by remember { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
     val island = LocalIsland.current
-    LaunchedEffect(ui.chat.size) { if (ui.chat.isNotEmpty()) list.animateScrollToItem(ui.chat.size) }
+    var showList by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(ui.chat.size, showList) { if (ui.chat.isNotEmpty() && !showList) list.scrollToItem(ui.chat.size) }
+    val newChat = { scope.launch { Repo.clearChat() }; fresh = true }
+
+    if (showList) {
+        ChatList(
+            host = ui.pairing?.host ?: "your computer",
+            busy = ui.chatRunning,
+            onClose = { showList = false },
+            onNew = { newChat(); showList = false },
+            onOpen = { c ->
+                scope.launch {
+                    Repo.openChat(c.id)
+                        .onSuccess { fresh = false; error = null; showList = false }
+                        .onFailure { error = it.message; showList = false }
+                }
+            },
+            modifier = modifier,
+        )
+        return
+    }
 
     Column(modifier.fillMaxSize().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Chat", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = { scope.launch { Repo.clearChat() }; fresh = true }, enabled = !ui.chatRunning) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(ui.chatTitle ?: "Chat", style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            IconButton(onClick = { showList = true }) { Icon(Icons.AutoMirrored.Filled.List, "All chats") }
+            TextButton(onClick = { newChat() }, enabled = !ui.chatRunning) {
                 Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.size(4.dp)); Text("New chat")
             }
         }
@@ -153,6 +189,86 @@ fun ChatScreen(ui: UiState, settings: Settings, modifier: Modifier = Modifier) {
                 ) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
             }
         }
+    }
+}
+
+/** Every Claude Code chat on the laptop, newest first, searchable; tap one to carry on with it. */
+@Composable
+private fun ChatList(
+    host: String, busy: Boolean, onClose: () -> Unit, onNew: () -> Unit, onOpen: (PastChat) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var chats by remember { mutableStateOf<List<PastChat>?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var opening by remember { mutableStateOf<String?>(null) }
+    BackHandler(onBack = onClose)
+    LaunchedEffect(query) {
+        if (query.isNotEmpty()) delay(300) // wait for typing to pause
+        // Keep trying while the laptop can't answer (asleep, or reconnecting).
+        while (true) {
+            val r = Repo.chats(query).onSuccess { chats = it; problem = null }.onFailure { problem = it.message }
+            if (r.isSuccess) break
+            delay(5000)
+        }
+    }
+    Column(modifier.fillMaxSize().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+            Text("Chats on $host", style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            TextButton(onClick = onNew, enabled = !busy) {
+                Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(4.dp)); Text("New")
+            }
+        }
+        OutlinedTextField(
+            value = query, onValueChange = { query = it }, singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Search, null) }, placeholder = { Text("Search chats") },
+            shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
+        if (busy) {
+            Text("Claude is still answering. Switch chats when it's done.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        }
+        val note = when {
+            problem != null -> problem
+            chats == null -> "Loading chats…"
+            chats!!.isEmpty() -> if (query.isEmpty()) "No chats yet." else "No chats match \"$query\"."
+            else -> null
+        }
+        note?.let {
+            Text(it, color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp))
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
+            items(chats.orEmpty(), key = { it.id }) { c ->
+                ListItem(
+                    headlineContent = { Text(c.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        Text(listOf(c.place, ago(c.updated)).filter { it.isNotEmpty() }.joinToString(" · ") +
+                            if (opening == c.id) " · opening…" else "")
+                    },
+                    trailingContent = if (c.active) {
+                        { Text("open now", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary) }
+                    } else null,
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.clickable(enabled = !busy && opening == null) { opening = c.id; onOpen(c) },
+                )
+            }
+        }
+    }
+}
+
+/** "just now", "12 min ago", "3 h ago", "yesterday", "Oct 26". */
+private fun ago(epoch: Long): String {
+    val s = System.currentTimeMillis() / 1000 - epoch
+    return when {
+        epoch <= 0 -> ""
+        s < 60 -> "just now"
+        s < 3600 -> "${s / 60} min ago"
+        s < 86400 -> "${s / 3600} h ago"
+        s < 2 * 86400 -> "yesterday"
+        else -> SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(epoch * 1000))
     }
 }
 

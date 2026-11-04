@@ -47,6 +47,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qr  # noqa: E402  (our own small QR encoder, next to this file)
+import history  # noqa: E402  (past Claude Code chats, next to this file)
 
 VERSION = 1
 PORT = int(os.environ.get('CLAUDE_ISLAND_BRIDGE_PORT', '47823'))
@@ -597,29 +598,50 @@ class Chat:
     def __init__(self):
         self.lock = threading.Lock()
         data = read_json(CHAT_FILE, {}) or {}
-        self.messages = data.get('messages', [])[-60:]
+        self.messages = data.get('messages', [])[-80:]
         self.session = data.get('session')
+        self.cwd = data.get('cwd')      # the folder of a chat picked from the list
+        self.title = data.get('title')
         self.proc = None
+        self.done_at = 0  # when this chat last wrote its transcript
 
     def save(self):
         private_dir(os.path.dirname(CHAT_FILE))
-        write_private(CHAT_FILE, json.dumps({'messages': self.messages[-60:], 'session': self.session}))
+        write_private(CHAT_FILE, json.dumps({'messages': self.messages[-80:], 'session': self.session,
+                                             'cwd': self.cwd, 'title': self.title}))
 
     def public(self):
         with self.lock:
-            return {'messages': self.messages[-60:], 'running': self.proc is not None}
+            return {'messages': self.messages[-80:], 'running': self.proc is not None,
+                    'session': self.session, 'title': self.title}
 
     def clear(self):
         with self.lock:
-            self.messages, self.session = [], None
+            self.messages, self.session, self.cwd, self.title = [], None, None, None
             self.save()
+
+    def open(self, sid):
+        """Switch to an earlier Claude Code chat, to carry on from where it stopped."""
+        found = history.find(sid)
+        if not found:
+            return 404
+        path, info = found
+        msgs = history.messages(path)
+        with self.lock:
+            if self.proc is not None:
+                return 409
+            self.messages, self.session = msgs, sid
+            self.cwd = info['cwd'] or None
+            self.title = info['custom'] or info['ai'] or (info['first'] or '').split('\n')[0][:80]
+            self.save()
+        return 200
 
     def ask(self, text, model, effort, fresh):
         with self.lock:
             if self.proc is not None:
                 return False
             if fresh:
-                self.session = None
+                self.session, self.cwd, self.title = None, None, None
             self.messages.append({'role': 'user', 'text': text, 'time': int(time.time())})
             self.save()
             self.proc = True  # reserved until the thread starts it
@@ -642,11 +664,24 @@ class Chat:
                 '--settings', json.dumps(hook)]
         if self.session:
             argv += ['--resume', self.session]
+            # Still open in a terminal or the Claude app: carry on in a copy,
+            # so the two don't write into one transcript at once.
+            found = history.find(self.session)
+            if found and time.time() - found[1]['mtime'] < history.ACTIVE_S and found[1]['mtime'] > self.done_at + 2:
+                argv += ['--fork-session']
         argv += ['--', text]
+        # A chat resumes from the folder it was started in (Claude Code files
+        # chats by folder). Recreate a deleted one, inside home only.
+        cwd = WORK_DIR
+        if self.cwd and os.path.isabs(self.cwd) and os.path.realpath(self.cwd).startswith(HOME + os.sep):
+            os.makedirs(self.cwd, mode=0o700, exist_ok=True)
+            cwd = self.cwd
+        elif self.cwd == HOME:
+            cwd = HOME
         env = dict(os.environ, CLAUDE_ISLAND_PANEL_RUN='1')
         reply, ok = '', False
         try:
-            p = subprocess.Popen(argv, cwd=WORK_DIR, env=env, stdin=subprocess.DEVNULL,
+            p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             with self.lock:
                 self.proc = p
@@ -669,6 +704,7 @@ class Chat:
             deny_panel()
             with self.lock:
                 self.proc = None
+                self.done_at = time.time()
                 self.messages.append({'role': 'claude', 'text': reply or '(empty reply)', 'error': not ok,
                                       'time': int(time.time())})
                 self.save()
@@ -868,6 +904,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._send(200, relay)
         if url.path == '/v1/chat':
             return self._send(200, chat.public())
+        if url.path == '/v1/chats':
+            q_text = (q.get('q') or [''])[0][:200]
+            return self._send(200, {'chats': history.chats(q_text, WORK_DIR), 'current': chat.session})
         self._send(404, {'error': 'Not found'})
 
     def do_POST(self):
@@ -918,7 +957,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._send(200, {'ok': True})
         if url.path == '/v1/chat/clear':
             chat.clear()
+            bump()
             return self._send(200, {'ok': True})
+        if url.path == '/v1/chat/open':
+            code = chat.open(str(body.get('id') or ''))
+            bump()
+            return self._send(code, {'ok': code == 200, 'error': {404: 'That chat is gone.',
+                                                                  409: 'Claude is still answering.'}.get(code)})
         if url.path == '/v1/unpair':
             devices.remove(dev['id'])
             write_status()
