@@ -33,7 +33,9 @@ import os
 import re
 import secrets
 import signal
+import socket
 import socketserver
+import ssl
 import subprocess
 import sys
 import threading
@@ -935,19 +937,49 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 tunnel = {'url': None, 'proc': None, 'error': None}
 
 
+def tunnel_answers(url):
+    """Ask url for /v1/hello through Cloudflare's edge directly. Going by the
+    edge's address skips this computer's DNS, which remembers "no such host"
+    for a new tunnel name looked up a moment too early."""
+    host = urllib.parse.urlparse(url).hostname
+    try:
+        edge = socket.getaddrinfo('api.trycloudflare.com', 443, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+        raw = socket.create_connection((edge, 443), timeout=8)
+        with ssl.create_default_context().wrap_socket(raw, server_hostname=host) as s:
+            s.sendall(f'GET /v1/hello HTTP/1.1\r\nHost: {host}\r\nUser-Agent: claude-island-bridge\r\n'
+                      'Connection: close\r\n\r\n'.encode())
+            reply = b''
+            while len(reply) < 65536:
+                chunk = s.recv(4096)
+                if not chunk:
+                    break
+                reply += chunk
+        return reply.startswith(b'HTTP/1.1 200') and b'"claude-island"' in reply
+    except (OSError, ValueError):
+        return False
+
+
+def online():
+    """Whether this computer can reach the internet at all."""
+    try:
+        socket.getaddrinfo('cloudflare.com', 443)
+        return True
+    except OSError:
+        return False
+
+
 def confirm_tunnel(url, proc):
-    """Wait until url reaches this bridge over the internet, then use it."""
+    """Wait until url reaches this bridge over the internet, use it, then keep checking it."""
     deadline = time.time() + 90
     while time.time() < deadline and proc.poll() is None:
-        try:
-            with urllib.request.urlopen(urllib.request.Request(
-                    f'{url}/v1/hello', headers={'User-Agent': 'claude-island-bridge'}), timeout=8) as r:
-                if json.load(r).get('app') == 'claude-island':
-                    break
-        except Exception:
-            pass
+        if tunnel_answers(url):
+            break
         time.sleep(2)
     else:
+        if proc.poll() is None and online():
+            log('tunnel address never answered; opening a new one')
+            proc.terminate()
+            return
         log('tunnel address never answered; using it anyway')
     if proc.poll() is not None or tunnel.get('checking') != url:
         return
@@ -956,6 +988,22 @@ def confirm_tunnel(url, proc):
     tunnel['url'], tunnel['error'], tunnel['checking'] = url, None, None
     log('tunnel up')
     write_status()
+    # Quick-tunnel addresses sometimes stop resolving while cloudflared keeps
+    # running. Check every minute; after three misses in a row (with the
+    # internet working) open a new tunnel, whose address the phones follow.
+    misses = 0
+    while proc.poll() is None:
+        time.sleep(60)
+        if proc.poll() is not None:
+            return
+        if tunnel_answers(url):
+            misses = 0
+            continue
+        misses += 1
+        if misses >= 3 and online():
+            log('tunnel address stopped answering; opening a new one')
+            proc.terminate()
+            return
 
 
 def tunnel_needed():
