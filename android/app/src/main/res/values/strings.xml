@@ -8,7 +8,9 @@
     <string name="widget_usage">Plan usage</string>
     <string name="widget_usage_description">Your 5-hour and weekly Claude limits</string>
     <string name="widget_glass">Island Glass</string>
-    <string name="widget_glass_description">Clear tile, thin white type, the robots on the grass</string>
+    <string name="widget_glass_description">Clear tile, thin white type: Claude\'s state and usage, the robots on the grass</string>
+    <string name="widget_lock">Island Lock</string>
+    <string name="widget_lock_description">For the lock screen: usage rings and what Claude is doing</string>
     <string name="shortcut_chat">Ask Claude</string>
     <string name="shortcut_home">Sessions</string>
 </resources>

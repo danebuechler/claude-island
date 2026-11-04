@@ -396,100 +396,68 @@ object Art {
         return b
     }
 
-    // ---- 4b. Island Glass, clock edition ------------------------------------
-    // The clock row itself is live text in the layout (widget_glass.xml);
-    // these draw its strokes and the Claude section under it. Column centres
-    // match the row: 16dp padding, four equal columns.
+    // ---- 5. Island Lock (matched to a One UI lock screen) ------------------
+    // A dark capsule like the lock screen's own widgets, light-blue arc
+    // gauges like its battery ring (5-hour and weekly usage), Claude's state
+    // in the clock's light blue, and the robots.
 
-    private fun columnX(w: Int, d: Float, i: Int): Float {
-        val pad = 10 * d // the row's padding in widget_glass.xml
-        return pad + (w - 2 * pad) * (i + 0.5f) / 4f
-    }
+    const val LOCK_BLUE = 0xFFA6D8F5.toInt()
+    private const val LOCK_TRACK = 0xFF3A4652.toInt()
 
-    private fun strokePaint(d: Float, color: Int = 0xFFFFFFFF.toInt()) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color
-        strokeWidth = 2.4f * d
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.BUTT
-        setShadowLayer(3 * d, 0f, d * 0.5f, 0x40000000)
-    }
-
-    /** Above the row: a line across (filled to the battery level) with ticks down to each figure. */
-    fun glassTop(w: Int, h: Int, d: Float, battery: Int?): Bitmap {
+    fun lock(w: Int, h: Int, d: Float, data: WidgetData, hero: Int, mate: Int): Bitmap {
         val (b, c) = canvasFor(w, h)
-        val y = 3 * d
-        val x0 = columnX(w, d, 0) - 26 * d
-        val x1 = columnX(w, d, 3) + 22 * d
-        c.drawLine(x0, y, x1, y, strokePaint(d, 0x55FFFFFF))
-        val level = (battery ?: 100).coerceIn(0, 100)
-        c.drawLine(x0, y, x0 + (x1 - x0) * level / 100f, y, strokePaint(d, if (level <= 15) ORANGE else 0xFFFFFFFF.toInt()))
-        val p = strokePaint(d)
-        for (i in 0..3) {
-            val x = columnX(w, d, i)
-            c.drawLine(x, y, x, h.toFloat(), p)
-            if (i == 2) c.drawLine(x + 12 * d, y, x + 12 * d, h.toFloat(), p) // the clock's double stroke
+        val r = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        val radius = min(h / 2f, 30 * d)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = 0xD91B2026.toInt()
+        c.drawRoundRect(r, radius, radius, p)
+
+        val pad = 12 * d
+        val ring = min(h - 2 * pad, 56 * d)
+        val cy = h / 2f
+        gauge(c, pad + ring / 2, cy, ring, data.sessionPct, "5H", d)
+        gauge(c, pad * 1.6f + ring * 1.5f, cy, ring, data.weekPct, "WK", d)
+
+        // Claude's state.
+        val tx = pad * 2.4f + ring * 2
+        val robots = min(h * 0.62f, 44 * d)
+        val textRight = w - pad - robots * 1.9f
+        val word = Art.stateWord(data.mood)
+        val big = min(22 * d, h * 0.3f)
+        text(c, word, tx, cy - 1 * d, big, if (data.mood == "waiting") AMBER else LOCK_BLUE, medium, maxWidth = textRight - tx)
+        val sub = when {
+            !data.paired -> "Open the app to pair"
+            !data.online -> "Offline"
+            data.waiting > 0 -> "${data.waiting} waiting for you"
+            data.sessions.isNotEmpty() -> data.sessions.first().first + if (data.sessions.size > 1) " +${data.sessions.size - 1}" else ""
+            else -> "Claude · ${data.host}"
         }
+        text(c, sub, tx, cy + big * 0.85f, 11.5f * d, 0xCCFFFFFF.toInt(), regular, maxWidth = textRight - tx)
+
+        // The robots, right.
+        val ground = cy + robots * 0.5f
+        robot(c, w - pad - robots * 1.85f, ground - robots * 0.9f, robots * 0.86f, mate, "idle", false)
+        robot(c, w - pad - robots, ground - robots, robots, hero, data.mood)
         return b
     }
 
-    /** Below the row: ticks rising to the figures and the U under the temperature (orange while Claude needs you). */
-    fun glassBottom(w: Int, h: Int, d: Float, waiting: Boolean): Bitmap {
-        val (b, c) = canvasFor(w, h)
-        val p = strokePaint(d)
-        for (i in 0..2) {
-            val x = columnX(w, d, i)
-            c.drawLine(x, 0f, x, h - 6 * d, p)
+    /** A ring gauge like the lock screen's battery ring: 270° arc, label, number. */
+    private fun gauge(c: Canvas, cx: Float, cy: Float, size: Float, pct: Int?, label: String, d: Float) {
+        val stroke = size * 0.11f
+        val oval = RectF(cx - size / 2 + stroke / 2, cy - size / 2 + stroke / 2, cx + size / 2 - stroke / 2, cy + size / 2 - stroke / 2)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
         }
-        val cx = columnX(w, d, 3)
-        val r = min(18 * d, h - 5 * d)
-        val u = Path().apply {
-            moveTo(cx - r, 0f)
-            lineTo(cx - r, h - 3 * d - r)
-            arcTo(RectF(cx - r, h - 3 * d - 2 * r, cx + r, h - 3 * d), 180f, -180f)
-            lineTo(cx + r, 0f)
+        p.color = LOCK_TRACK
+        c.drawArc(oval, 135f, 270f, false, p)
+        if (pct != null && pct > 0) {
+            p.color = if (pct >= 80) AMBER else LOCK_BLUE
+            c.drawArc(oval, 135f, 270f * pct.coerceIn(0, 100) / 100f, false, p)
         }
-        c.drawPath(u, strokePaint(d, if (waiting) ORANGE else 0xFFFFFFFF.toInt()))
-        return b
-    }
-
-    /** The Claude section: state in thin capitals, the project, thin usage bars, robots on white grass. */
-    fun glassPanel(w: Int, h: Int, d: Float, data: WidgetData, hero: Int, mate: Int): Bitmap {
-        val (b, c) = canvasFor(w, h)
-        val white = 0xFFFFFFFF.toInt()
-        val soft = 0xCCFFFFFF.toInt()
-        val pad = 20 * d
-        val top = 10 * d
-        val label = when {
-            !data.paired -> "CLAUDE · NOT PAIRED"
-            !data.online -> "CLAUDE · OFFLINE"
-            data.sessionPct != null -> "CLAUDE · 5H ${data.sessionPct}% · WK ${data.weekPct ?: "–"}%"
-            else -> "CLAUDE · ${data.host.uppercase()}"
-        }
-        text(c, label, pad, top + 10 * d, 9.5f * d, soft, light, spacing = 0.26f, shadow = true, maxWidth = w - 2 * pad)
-        val word = Art.stateWord(data.mood).uppercase()
-        val big = min(26 * d, (w * 0.5f) / (word.length * 0.95f))
-        text(c, word, pad - d, top + 16 * d + big, big, if (data.mood == "waiting") ORANGE else white, thin, spacing = 0.14f, shadow = true)
-        val detail = when {
-            !data.paired -> "OPEN THE APP TO PAIR"
-            data.waiting > 0 -> "${data.waiting} WAITING FOR YOU"
-            data.sessions.isNotEmpty() -> data.sessions.first().first.uppercase() +
-                if (data.sessions.size > 1) "  +${data.sessions.size - 1}" else ""
-            else -> "NO ACTIVE SESSIONS"
-        }
-        // Usage is in the label above; a tall widget also gets thin bars.
-        val barY = top + 46 * d + big
-        text(c, detail, pad, top + 31 * d + big, 9.5f * d, soft, light, spacing = 0.24f, shadow = true, maxWidth = w * 0.56f)
-        if (barY + 18 * d < h) {
-            thinBar(c, "5H", data.sessionPct, pad, barY, w * 0.56f, d)
-            thinBar(c, "WK", data.weekPct, pad, barY + 13 * d, w * 0.56f, d)
-        }
-        val ground = h - 8 * d
-        flakes(c, w, h, d, ground - 2 * d, 11)
-        grass(c, w * 0.6f, w - pad, ground, d, white = true)
-        val size = min(h * 0.42f, w * 0.15f)
-        robot(c, w - pad - size * 2.05f, ground - size * 0.82f, size * 0.86f, mate, "idle", false)
-        robot(c, w - pad - size * 1.02f, ground - size * 0.9f, size, hero, data.mood)
-        return b
+        text(c, label, cx, cy - size * 0.02f, size * 0.2f, LOCK_BLUE, medium, align = Paint.Align.CENTER)
+        text(c, pct?.toString() ?: "–", cx, cy + size * 0.27f, size * 0.24f, 0xFFFFFFFF.toInt(), regular, align = Paint.Align.CENTER)
     }
 
     private fun thinBar(c: Canvas, label: String, pct: Int?, left: Float, y: Float, right: Float, d: Float) {

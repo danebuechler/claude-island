@@ -26,15 +26,13 @@ enum class Kind(val design: Pair<Int, Int>, val receiver: Class<out AppWidgetPro
     TEAM(340 to 190, TeamWidgetReceiver::class.java),
     STATUS(170 to 170, StatusWidgetReceiver::class.java),
     USAGE(300 to 140, UsageWidgetReceiver::class.java),
-    GLASS(340 to 200, GlassWidgetReceiver::class.java),
+    GLASS(340 to 160, GlassWidgetReceiver::class.java),
+    LOCK(330 to 80, LockWidgetReceiver::class.java),
 }
 
 object IslandWidget {
     /** Redraw every Claude Island widget (after the data or settings changed). */
     fun refreshAll(context: Context) = refresh(context, Kind.entries)
-
-    /** Redraw just Island Glass (battery or temperature changed). */
-    fun refreshGlass(context: Context) = refresh(context, listOf(Kind.GLASS))
 
     private fun refresh(context: Context, kinds: List<Kind>) {
         val mgr = AppWidgetManager.getInstance(context)
@@ -63,15 +61,12 @@ object IslandWidget {
         val w = (wdp * density).toInt().coerceIn(1, 1800)
         val h = (hdp * density).toInt().coerceIn(1, 1800)
         val open = openApp(context, kind)
-        if (kind == Kind.GLASS) {
-            mgr.updateAppWidget(id, glass(context, w, (hdp * density).toInt(), density, data, hero, mate, open))
-            return
-        }
         val bitmap: Bitmap = when (kind) {
             Kind.TEAM -> Art.team(w, h, density, data, hero, mate)
             Kind.STATUS -> Art.status(w, h, density, data, hero, mate)
             Kind.USAGE -> Art.usage(w, h, density, data)
             Kind.GLASS -> Art.glass(w, h, density, data, hero, mate)
+            Kind.LOCK -> Art.lock(w, h, density, data, hero, mate)
         }
         val views = RemoteViews(context.packageName, R.layout.widget_image).apply {
             setImageViewBitmap(R.id.widget_image, bitmap)
@@ -88,28 +83,10 @@ object IslandWidget {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Island Glass, clock edition: live time and date, battery, temperature, Claude. */
-    private fun glass(context: Context, w: Int, h: Int, density: Float, data: WidgetData, hero: Int, mate: Int, open: PendingIntent): RemoteViews {
-        val battery = Weather.battery(context)
-        val temp = Weather.label(context)
-        // The strokes and row take 90dp (see widget_glass.xml); the Claude section gets the rest.
-        val strip = (24 * density).toInt()
-        val panelH = (h - (90 * density).toInt()).coerceAtLeast((60 * density).toInt())
-        return RemoteViews(context.packageName, R.layout.widget_glass).apply {
-            setImageViewBitmap(R.id.glass_top, Art.glassTop(w, strip, density, battery))
-            setImageViewBitmap(R.id.glass_bottom, Art.glassBottom(w, strip, density, data.mood == "waiting"))
-            setImageViewBitmap(R.id.glass_panel, Art.glassPanel(w, panelH, density, data, hero, mate))
-            setTextViewText(R.id.glass_battery, battery?.let { "$it%" } ?: "–")
-            setTextViewText(R.id.glass_temp, temp ?: "–")
-            setContentDescription(R.id.glass_panel, describe(Kind.GLASS, data))
-            setOnClickPendingIntent(R.id.widget_root, open)
-        }
-    }
-
     private fun describe(kind: Kind, d: WidgetData): String {
         val summary = if (!d.paired) "Claude Island: not paired" else "Claude: ${Art.stateWord(d.mood)}"
         return when (kind) {
-            Kind.USAGE -> "Claude plan usage: 5 hours ${d.sessionPct ?: "unknown"} percent, week ${d.weekPct ?: "unknown"} percent"
+            Kind.USAGE, Kind.LOCK -> "${if (kind == Kind.LOCK) "$summary. " else ""}Claude plan usage: 5 hours ${d.sessionPct ?: "unknown"} percent, week ${d.weekPct ?: "unknown"} percent"
             Kind.TEAM -> summary + d.sessions.joinToString("") { ". ${it.first}: ${Art.stateWord(it.second)}" }
             else -> summary
         }
@@ -130,3 +107,4 @@ class TeamWidgetReceiver : IslandWidgetReceiver(Kind.TEAM)
 class StatusWidgetReceiver : IslandWidgetReceiver(Kind.STATUS)
 class UsageWidgetReceiver : IslandWidgetReceiver(Kind.USAGE)
 class GlassWidgetReceiver : IslandWidgetReceiver(Kind.GLASS)
+class LockWidgetReceiver : IslandWidgetReceiver(Kind.LOCK)

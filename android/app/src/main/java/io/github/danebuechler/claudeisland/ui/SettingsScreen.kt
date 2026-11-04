@@ -62,7 +62,6 @@ import io.github.danebuechler.claudeisland.Repo
 import io.github.danebuechler.claudeisland.Settings
 import io.github.danebuechler.claudeisland.UiState
 import io.github.danebuechler.claudeisland.widget.IslandWidget
-import io.github.danebuechler.claudeisland.widget.Weather
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -111,47 +110,9 @@ fun SettingsScreen(ui: UiState, s: Settings, modifier: Modifier = Modifier) {
             Toggle("Last week", "Time with Claude, files, lines, commands", s.showWeek) { v -> set { it.copy(showWeek = v) } }
         }
 
-        Group("Island Glass widget") {
-            var tempOn by remember { mutableStateOf(Weather.enabled(context) && Weather.hasPermission(context)) }
-            var fahrenheit by remember { mutableStateOf(Weather.fahrenheit(context)) }
-            val ask = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-            ) { granted ->
-                Weather.setEnabled(context, granted)
-                tempOn = granted
-                if (granted) Thread {
-                    Weather.rememberPlace(context)
-                    Thread.sleep(1500)
-                    Weather.refresh(context, force = true)
-                    IslandWidget.refreshGlass(context)
-                }.start()
-            }
-            Toggle("Temperature", "From Open-Meteo, using your approximate location (about 1 km)", tempOn) { v ->
-                if (v && !Weather.hasPermission(context)) ask.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-                else {
-                    Weather.setEnabled(context, v)
-                    tempOn = v
-                    Thread { if (v) Weather.refresh(context, force = true); IslandWidget.refreshGlass(context) }.start()
-                }
-            }
-            if (tempOn) {
-                Label("Units")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf(true to "°F", false to "°C").forEachIndexed { i, (f, label) ->
-                        SegmentedButton(
-                            selected = fahrenheit == f,
-                            onClick = {
-                                fahrenheit = f
-                                Weather.setFahrenheit(context, f)
-                                Thread { Weather.refresh(context, force = true); IslandWidget.refreshGlass(context) }.start()
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(i, 2),
-                        ) { Text(label) }
-                    }
-                }
-            }
+        Group("Widgets") {
             Toggle("Holiday look", "Snow, Christmas lights and Santa hats in the app and widgets", s.holiday) { v -> set { it.copy(holiday = v) } }
-            Text("Time and date tick live; battery and Claude update as they change while Stay connected is on.",
+            Text("The widgets update as Claude changes while Stay connected is on. Island Lock goes on the lock screen with Good Lock's LockStar.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp))
         }

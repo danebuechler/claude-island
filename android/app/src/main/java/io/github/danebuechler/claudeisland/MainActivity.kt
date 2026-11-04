@@ -145,12 +145,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Island Glass's temperature: note the approximate place, refresh if old.
-        Thread {
-            io.github.danebuechler.claudeisland.widget.Weather.rememberPlace(this)
-            if (io.github.danebuechler.claudeisland.widget.Weather.refresh(this))
-                io.github.danebuechler.claudeisland.widget.IslandWidget.refreshGlass(this)
-        }.start()
         App.visible = true
         Repo.hold("app")
         LiveService.start(this)
