@@ -38,6 +38,7 @@ const TICK_ANIM = 1 / 6;
 const TICK_SING = 1 / 8;     // singing mouths and notes
 const TICK_SNOW = 1 / 3;     // falling snow (pixel flakes move 1-3 px a step)
 const TWINKLE_EVERY = 0.6;   // s between the Christmas lights' changes
+const TRAIN_LAP = 14;        // s for the toy train to go once round the tree
 const SWAY_EVERY = 6;
 const CELL = 2;
 const ROBOT = 22;
@@ -281,6 +282,7 @@ class TopBarScene extends St.Widget {
         // Winter: Christmas lights on the house, and snow falling in front.
         this._holiday = true;
         this._lights = layer((cr, w, h) => this._paintLights(cr, w, h));
+        this._train = layer(cr => this._paintTrain(cr));
         // Each flake is its own tiny actor, moved by translation: only the
         // pixels it touches are redrawn (a full-width snow layer repainted
         // every frame cost about 5% CPU).
@@ -299,7 +301,7 @@ class TopBarScene extends St.Widget {
         this._flag.set_pivot_point(9 / FLAG, 13 / FLAG);
         this._flag.rotation_angle_z = 90;
 
-        const order = [this._bg, this._mountain, this._lights, this._marks, this._mate.sprite, this._hero.sprite,
+        const order = [this._bg, this._mountain, this._lights, this._train, this._marks, this._mate.sprite, this._hero.sprite,
             this._furniture, this._front, this._screen, this._kitchenFx, this._items,
             this._carrySprite, this._bang];
         for (const c of this._chars)
@@ -346,6 +348,7 @@ class TopBarScene extends St.Widget {
         this._screen.allocate(box(ROOM_X + 32 + 22, 5 + dy, 36, 10));
         this._kitchenFx.allocate(box(ROOM_X + 96, 2 + dy, 36, 14));
         this._items.allocate(box(ROOM_X + 32 + 28, 9 + dy, 12, 7));
+        this._train.allocate(box(ROOM_X - 2, 8 + dy, 24, 16));
         this._carrySprite.allocate(box(0, 0, 8, 6));
         if (this._anchor)
             this._anchor.allocate(box(0, 0, 40, h));
@@ -370,7 +373,7 @@ class TopBarScene extends St.Widget {
         this._clearFlakes();
         for (const c of this._chars)
             c.sprite.queue_repaint();   // Santa hats on or off
-        for (const a of [this._bg, this._front, this._mountain, this._lights])
+        for (const a of [this._bg, this._front, this._mountain, this._lights, this._train])
             a.queue_repaint();
         this._wake();
     }
@@ -548,7 +551,7 @@ class TopBarScene extends St.Widget {
         }
         for (const a of [this._mountain, this._lights, this._marks, this._furniture])
             setIf(a, 'translation_x', mx);
-        for (const a of [this._screen, this._kitchenFx, this._items])
+        for (const a of [this._screen, this._kitchenFx, this._items, this._train])
             setIf(a, 'translation_x', mx);
         for (const a of [this._bg, this._front, this._mountain, this._lights, this._furniture, this._marks])
             a.queue_repaint();
@@ -576,7 +579,7 @@ class TopBarScene extends St.Widget {
     }
 
     _repaintRoom() {
-        for (const a of [this._mountain, this._furniture, this._front, this._screen, this._items, this._kitchenFx])
+        for (const a of [this._mountain, this._furniture, this._front, this._screen, this._items, this._kitchenFx, this._lights, this._train])
             a.queue_repaint();
     }
 
@@ -659,6 +662,7 @@ class TopBarScene extends St.Widget {
         if (this._holiday) {
             this._stepSnow(t, dt);
             next = Math.min(next, TICK_SNOW);
+            this._train.queue_repaint();   // the toy train moves on the snow frames
             // The lights change on a snow frame, so they cost no frames of their own.
             if (t >= this._nextTwinkle) {
                 this._twinkle++;
@@ -1661,6 +1665,106 @@ class TopBarScene extends St.Widget {
                 cr.fill();
             }
             rect(cr, x, y0 + sag + 1, 2, 2, color, on ? 1 : 0.4);
+        }
+        this._paintTree(cr);
+    }
+
+    // A Christmas tree in the room's left corner, below the picture, with
+    // bulbs that twinkle like the string on the rock frame. Drawn for a floor
+    // at y = 21 like the furniture; behind the robots, who walk past it.
+    _paintTree(cr) {
+        const dim = this._lit ? 1 : 0.6;
+        const shade = c => c.map(v => v * dim);
+        cr.save();
+        cr.translate(ROOM_X, this._groundY - 21);
+        const x = 5;                                          // the trunk's column
+        rect(cr, x - 1, 19, 3, 2, shade([0.62, 0.20, 0.17])); // pot
+        rect(cr, x, 18, 1, 1, shade(TRUNK));
+        // Three tiers, each wider than the one above.
+        for (let tier = 0; tier < 3; tier++) {
+            for (let row = 0; row < 3; row++) {
+                const half = tier + row;
+                const y = 9 + tier * 3 + row;
+                rect(cr, x - half, y, half * 2 + 1, 1, shade(row % 2 ? PINE_LIGHT : PINE));
+            }
+        }
+        rect(cr, x, 8, 1, 1, [1.0, 0.85, 0.30]);              // star
+        // Bulbs: [x offset, y], each dimming now and then, out of step.
+        const spots = [[-1, 11], [1, 12], [-2, 14], [2, 13], [0, 15], [-3, 17], [1, 17], [3, 16], [-1, 18]];
+        for (const [n, [dx, y]] of spots.entries()) {
+            const color = BULBS[(n + 2) % BULBS.length];
+            const on = hash(n + 40, this._twinkle % 97) > 0.25;
+            if (on) {
+                cr.setSourceRGBA(...color, 0.30);
+                cr.rectangle(x + dx - 1, y - 1, 3, 3);
+                cr.fill();
+            }
+            rect(cr, x + dx, y, 1, 1, color, on ? 1 : 0.4);
+        }
+        cr.restore();
+    }
+
+    // Is (x, y) behind the tree (furniture coordinates)? For the train's far side.
+    _treeCovers(x, y) {
+        if (y >= 9 && y <= 17) {
+            const tier = Math.floor((y - 9) / 3);
+            return Math.abs(x - 5) <= tier + (y - 9) % 3;
+        }
+        return (y === 18 && x === 5) || ((y === 19 || y === 20) && x >= 4 && x <= 6);
+    }
+
+    // A toy train going round the tree on an oval track, with a little steam
+    // trail from its chimney; on the far side it passes behind the tree.
+    // Repainted on the snow frames (3 a second), a pixel a step.
+    _paintTrain(cr) {
+        if (!this._holiday || !this._L)
+            return;
+        const dim = this._lit ? 1 : 0.75;
+        cr.translate(2, -8);                   // to furniture coordinates (floor at y = 21)
+        // The loop swings out to the right of the tree (the wall is on its left).
+        const cx = 9, cy = 18.5, rx = 8, ry = 2;
+        const at = a => [Math.round(cx + rx * Math.cos(a)), Math.round(cy + ry * Math.sin(a))];
+        const dot = (x, y, c, back, a = 1) => {
+            if (!(back && this._treeCovers(x, y)))
+                rect(cr, x, y, 1, 1, c.map(v => v * dim), a);
+        };
+        // The track.
+        for (let k = 0; k < 48; k++) {
+            const a = k / 48 * 2 * Math.PI;
+            const [x, y] = at(a);
+            dot(x, y + 1, [0.32, 0.28, 0.25], Math.sin(a) < 0);
+        }
+        const speed = 2 * Math.PI / TRAIN_LAP;
+        const now = this._t * speed;
+        // Engine first, then two cars behind it along the track.
+        const cars = [[0.16, 0.16, 0.19], [0.85, 0.20, 0.17], [0.22, 0.62, 0.33]];  // engine, red car, green car
+        for (const [i, color] of cars.entries()) {
+            const a = now - i * 0.55;
+            const [x, y] = at(a);
+            const back = Math.sin(a) < 0;
+            const dir = back ? 1 : -1;         // the far side runs right, the near side left
+            for (let dx = -1; dx <= 1; dx++) {
+                if (i > 0 && dx === -dir)
+                    continue;                  // cars are two pixels long, the engine three
+                dot(x + dx, y - 1, color, back);
+                dot(x + dx, y, color, back);
+            }
+            dot(x - dir, y + 1, [0.10, 0.10, 0.12], back);  // wheels
+            dot(x + (i > 0 ? 0 : dir), y + 1, [0.10, 0.10, 0.12], back);
+            if (i === 0) {
+                dot(x - dir, y - 1, [0.85, 0.20, 0.17], back);      // red cab
+                dot(x - dir, y - 2, [0.85, 0.20, 0.17], back);
+                dot(x + dir, y - 2, color, back);                    // chimney
+                dot(x + dir, y, [1.0, 0.85, 0.30], back);           // brass front
+            }
+        }
+        // Steam: puffs left where the chimney was a moment ago, rising and fading.
+        for (let k = 1; k <= 4; k++) {
+            const a = now - k * 0.25;
+            const [x, y] = at(a);
+            const back = Math.sin(a) < 0;
+            const dir = back ? 1 : -1;
+            dot(x + dir, y - 2 - k, [1, 1, 1], back, 0.9 - k * 0.18);
         }
     }
 
